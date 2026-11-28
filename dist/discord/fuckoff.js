@@ -1,22 +1,25 @@
 import { SlashCommandBuilder } from "discord.js";
 /**
- * /fuckoff: an in-joke that belongs to one member. When LittleGrayFoxy sends Carlos away, Carlos goes off to sulk
- * and ignores LittleGrayFoxy's commands for a while; everyone else gets a polite no. It is left out of /help and the
+ * /fuckoff: an in-joke that belongs to one member. When Littlegrayfoxy sends Carlos away, Carlos goes off to sulk
+ * and ignores Littlegrayfoxy's commands for a while; everyone else gets a polite no. It is left out of /help and the
  * guide forum on purpose.
  */
 export const FUCKOFF = "fuckoff";
 /** The member who may send Carlos away, by the name linked with /iam. */
-export const OWNER = "LittleGrayFoxy";
+export const OWNER = "Littlegrayfoxy";
 /** How long Carlos sulks. */
 export const SULK_MS = 5 * 60_000;
 export const fuckoffCommand = new SlashCommandBuilder()
     .setName(FUCKOFF)
-    .setDescription("Reserved for LittleGrayFoxy")
+    .setDescription("Reserved for Littlegrayfoxy")
     .setDMPermission(false);
 const squash = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-/** True when the linked member name is the owner's (case, spaces and symbols do not matter). */
-export function isOwner(member) {
-    return member !== undefined && squash(member) === squash(OWNER);
+/**
+ * True when the asker is the owner: by the member name linked with /iam, or else by the Discord username (unique, so
+ * nobody can take it). Case, spaces and symbols do not matter.
+ */
+export function isOwner(member, username) {
+    return [member, username].some((n) => n !== undefined && squash(n) === squash(OWNER));
 }
 /** The answer in the channel when Carlos leaves. */
 export const LEAVING = [
@@ -26,7 +29,7 @@ export const LEAVING = [
     "Fine. I didn't want to sort your screenshots anyway. I'll be back when I've calmed down.",
     "Noted. Carlos is now off duty, offended and pretending to read a book.",
 ];
-/** The private answers LittleGrayFoxy gets while Carlos sulks; `{left}` is the time until Carlos comes back. */
+/** The private answers Littlegrayfoxy gets while Carlos sulks; `{left}` is the time until Carlos comes back. */
 export const SNUBS = [
     "Carlos can't hear you. Carlos is in the cellar. ({left} left)",
     "*turns a page loudly* ({left} left)",
@@ -38,9 +41,9 @@ export const SNUBS = [
 export const ALREADY_GONE = "I'm already off. Give me {left}, I'm not done being dramatic.";
 /** The private answers anyone else gets. */
 export const NOT_YOURS = [
-    "Sorry, I only take that order from LittleGrayFoxy.",
-    "That one belongs to LittleGrayFoxy. You'll have to put up with me.",
-    "Nice try, but only LittleGrayFoxy gets to send me away.",
+    "Sorry, I only take that order from Littlegrayfoxy.",
+    "That one belongs to Littlegrayfoxy. You'll have to put up with me.",
+    "Nice try, but only Littlegrayfoxy gets to send me away.",
     "I'm afraid that command is reserved. I'm staying right here, at your service.",
 ];
 /** How long until Carlos comes back, in plain words. */
