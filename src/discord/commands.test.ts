@@ -14,8 +14,8 @@ describe("buildCommands", () => {
     expect(buildCommands({}).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "help", "lead"]);
   });
 
-  it("puts /farms, /whois and /alliance with Alliance Members, which keeps the list and the tracker key", () => {
-    expect(buildCommands({ members: url }).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "farms", "whois", "alliance", "help", "lead"]);
+  it("puts /farms, /tracker, /whois and /alliance with Alliance Members, which keeps the list and the tracker key", () => {
+    expect(buildCommands({ members: url }).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "farms", "tracker", "whois", "alliance", "help", "lead"]);
   });
 
   it("lets /whisper take up to 10 pictures, then help", () => {
@@ -44,7 +44,7 @@ describe("buildCommands", () => {
   });
 
   it("offers members only /rotation and /faq with Coachman Express, and /lead last", () => {
-    expect(buildCommands(all).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "farms", "player", "whois", "alliance", "rotation", "faq", "help", "lead"]);
+    expect(buildCommands(all).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "farms", "player", "tracker", "whois", "alliance", "rotation", "faq", "help", "lead"]);
     expect(buildCommands({ events: url }).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "help", "lead"]);
     const faq = buildCommands(all).find((c) => c.name === "faq");
     const topic = faq?.options?.[0];

@@ -52,6 +52,7 @@ import {
   type AllianceAnswer,
   type PlayerAnswer,
 } from "../tracker/tracker.js";
+import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
 import { syncGuide, type GuideDeps } from "./guide-forum.js";
 import { startScoresBoard, type ScoresDeps } from "./scores-board.js";
 import { startRankWatch, type RankWatchDeps } from "./rank-watch.js";
@@ -124,6 +125,10 @@ export async function connect(w: Wiring): Promise<Client> {
       void pickCard(interaction, w).catch((e: unknown) => w.log(`Card menu failed: ${String(e)}`));
     } else if (interaction.isStringSelectMenu() && (interaction.customId === WHOIS_PICK || interaction.customId === WHOIS_ROSTER)) {
       void pickWhois(interaction, w).catch((e: unknown) => w.log(`Whois menu failed: ${String(e)}`));
+    } else if (interaction.isStringSelectMenu() && interaction.customId === TRACKER_PICK) {
+      void pickTracker(interaction, w).catch((e: unknown) => w.log(`Tracker menu failed: ${String(e)}`));
+    } else if (interaction.isButton() && updateUid(interaction.customId)) {
+      void updateTracker(interaction, w).catch((e: unknown) => w.log(`Tracker update failed: ${String(e)}`));
     } else if (interaction.isStringSelectMenu() && interaction.customId === FARM_MENU) {
       void pickFarm(interaction, w).catch((e: unknown) => w.log(`Farm menu failed: ${String(e)}`));
     } else if (interaction.isStringSelectMenu() && interaction.customId.startsWith(VIDEO_MENU) && w.video) {
@@ -169,6 +174,10 @@ async function autocomplete(interaction: AutocompleteInteraction, w: Wiring): Pr
   const typed = String(interaction.options.getFocused());
   if (interaction.commandName === "player") {
     await interaction.respond(suggestPeople(w.people.peek(), typed)).catch(() => undefined);
+    return;
+  }
+  if (interaction.commandName === "tracker") {
+    await interaction.respond(suggestTracker(w.people.peek(), typed)).catch(() => undefined);
     return;
   }
   const cached = w.memberList.peek();
@@ -269,6 +278,8 @@ async function command(interaction: ChatInputCommandInteraction, w: Wiring): Pro
     await farms(interaction, w);
   } else if (name === "player") {
     await player(interaction, w);
+  } else if (name === "tracker") {
+    await tracker(interaction, w);
   } else if (name === "whois") {
     await whois(interaction, w);
   } else if (name === "alliance") {
@@ -558,6 +569,81 @@ async function pickWhois(interaction: StringSelectMenuInteraction, w: Wiring): P
     return;
   }
   await interaction.editReply({ content: "", ...message, allowedMentions: NO_PINGS });
+}
+
+/**
+ * A /tracker card for one tracker answer: the player with what the sheets know about them and the Update button, or
+ * the pick list when several share the name, or the text why there is none. The sheets' card is only asked for once
+ * the tracker has found the player; without Alliance Statistics, or when it fails, the card has the tracker only.
+ */
+async function trackerMessage(
+  answer: PlayerAnswer,
+  args: Record<string, string>,
+  w: Wiring,
+): Promise<{ content: string; embeds: APIEmbed[]; components: ReturnType<typeof trackerButtons>[] | ActionRowBuilder<StringSelectMenuBuilder>[] } | string> {
+  if (answer.kind === "not-found" || (answer.kind === "ambiguous" && !answer.matches.length)) return playerNotFoundText(args);
+  if (answer.kind === "ambiguous") {
+    return { content: ambiguousText(args.name ?? "", answer.matches), embeds: [], components: [menuRow(TRACKER_PICK, "Pick the player", matchOptions(answer.matches))] };
+  }
+  const p = answer.player;
+  let card: CardAnswer | undefined;
+  if (w.config.sheets.stats && p.name) {
+    const got = await fetchCard(p.name, w);
+    if (typeof got !== "string" && sameIntel(p, got)) card = got;
+  }
+  return { content: "", embeds: trackerEmbeds(p, card), components: p.uid ? [trackerButtons(p)] : [] };
+}
+
+/** /tracker: a player from the tracker by name (or the uid of a suggestion), with what the sheets know, for everyone. */
+async function tracker(interaction: ChatInputCommandInteraction, w: Wiring): Promise<void> {
+  const args = trackerArgs(interaction.options.getString("name") ?? "", w.people.peek(), interaction.options.getInteger("kingdom") ?? undefined);
+  if (!args) {
+    await fail(interaction, "Give the player's name.");
+    return;
+  }
+  const answer = await membersCall("trackerPlayer", args, readPlayerAnswer, w);
+  const message = typeof answer === "string" ? answer : await trackerMessage(answer, args, w);
+  if (typeof message === "string") {
+    await fail(interaction, message);
+    return;
+  }
+  await interaction.editReply({ ...message, allowedMentions: NO_PINGS });
+}
+
+/**
+ * The pick list under /tracker: the asker gets the picked player in place of the list; anyone else gets it only
+ * for themselves.
+ */
+async function pickTracker(interaction: StringSelectMenuInteraction, w: Wiring): Promise<void> {
+  const own = interaction.message.interactionMetadata?.user.id === interaction.user.id || interaction.message.flags.has(MessageFlags.Ephemeral);
+  if (own) await interaction.deferUpdate();
+  else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const args = { uid: interaction.values[0] ?? "" };
+  const answer = await membersCall("trackerPlayer", args, readPlayerAnswer, w);
+  const message = typeof answer === "string" ? answer : await trackerMessage(answer, args, w);
+  if (typeof message === "string") {
+    if (own) await interaction.followUp({ content: message, flags: MessageFlags.Ephemeral });
+    else await interaction.editReply(message);
+    return;
+  }
+  await interaction.editReply({ ...message, allowedMentions: NO_PINGS });
+}
+
+/**
+ * Update under a /tracker card: asks the tracker again (fresh, not its copy of up to an hour) and the sheets, and
+ * changes the card in place. Anyone may press it: everyone sees the same, now newer, card.
+ */
+async function updateTracker(interaction: ButtonInteraction, w: Wiring): Promise<void> {
+  const uid = updateUid(interaction.customId) ?? "";
+  await interaction.deferUpdate();
+  const answer = await membersCall("trackerPlayer", { uid, fresh: true }, readPlayerAnswer, w);
+  const message = typeof answer === "string" ? answer : await trackerMessage(answer, { uid }, w);
+  if (typeof message === "string") {
+    await interaction.followUp({ content: message, flags: MessageFlags.Ephemeral });
+    return;
+  }
+  w.log(`/tracker ${uid} updated by ${interaction.user.id}.`);
+  await interaction.editReply({ ...message, allowedMentions: NO_PINGS });
 }
 
 /** /lead stats: a member's full statistics as tables, seen only by the asker (lead() checked the rank). */
