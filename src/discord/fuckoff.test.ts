@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCommands } from "./commands.js";
-import { fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, timeLeft } from "./fuckoff.js";
+import { BACK, fill, FUCKOFF, SULKING, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, timeLeft } from "./fuckoff.js";
 
 describe("/fuckoff", () => {
   it("belongs to Littlegrayfoxy only, however the linked name is written", () => {
@@ -44,6 +44,12 @@ describe("/fuckoff", () => {
   it("stays out of /help: registered on its own, not in the command list", () => {
     expect(fuckoffCommand.toJSON().name).toBe(FUCKOFF);
     expect(buildCommands({}).map((c) => c.name)).not.toContain(FUCKOFF);
+  });
+
+  it("shows the sulk in the Discord status and goes back to plain online", () => {
+    expect(SULKING.status).toBe("dnd");
+    expect(SULKING.activities?.[0]?.state).toBe("Sulking in the cellar");
+    expect(BACK).toEqual({ status: "online", activities: [] });
   });
 
   it("is polite to everyone else", () => {

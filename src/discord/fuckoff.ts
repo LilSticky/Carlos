@@ -1,4 +1,4 @@
-import { SlashCommandBuilder } from "discord.js";
+import { ActivityType, SlashCommandBuilder, type PresenceData } from "discord.js";
 
 /**
  * /fuckoff: an in-joke that belongs to one member. When Littlegrayfoxy sends Carlos away, Carlos goes off to sulk
@@ -69,6 +69,15 @@ export const pick = (lines: readonly string[], random: () => number = Math.rando
   lines[Math.min(lines.length - 1, Math.floor(random() * lines.length))] ?? "";
 
 export const fill = (line: string, ms: number): string => line.replaceAll("{left}", timeLeft(ms));
+
+/** Carlos's Discord status while sulking: Do Not Disturb with a custom status. */
+export const SULKING: PresenceData = {
+  status: "dnd",
+  activities: [{ type: ActivityType.Custom, name: "Sulking", state: "Sulking in the cellar" }],
+};
+
+/** Carlos's normal status (Carlos sets no other). */
+export const BACK: PresenceData = { status: "online", activities: [] };
 
 /** Remembers until when Carlos sulks. Lost on restart, which is fine: Carlos forgives on a reboot. */
 export class Sulk {

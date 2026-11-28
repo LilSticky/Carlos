@@ -55,7 +55,7 @@ import {
 import { syncGuide, type GuideDeps } from "./guide-forum.js";
 import { startScoresBoard, type ScoresDeps } from "./scores-board.js";
 import { catchUpVideos, VIDEO_MENU, videoMenu, videoPost, type VideoDeps } from "./video-inbox.js";
-import { ALREADY_GONE, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk } from "./fuckoff.js";
+import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 
 /** Littlegrayfoxy's /fuckoff: while Carlos sulks, Littlegrayfoxy's commands get a snub instead of an answer. */
 const sulk = new Sulk();
@@ -199,6 +199,20 @@ async function fuckoff(interaction: ChatInputCommandInteraction, w: Wiring): Pro
   sulk.start(now);
   w.log(`Carlos sulks for 5 minutes (/fuckoff by ${interaction.user.id}).`);
   await interaction.reply({ content: pick(LEAVING), allowedMentions: NO_PINGS });
+  // the status is only for show: a failure must not spoil the sulk
+  const me = interaction.client.user;
+  try {
+    me.setPresence(SULKING);
+  } catch (e) {
+    w.log(`Sulking status not set: ${String(e)}`);
+  }
+  setTimeout(() => {
+    try {
+      me.setPresence(BACK);
+    } catch (e) {
+      w.log(`Status after sulking not reset: ${String(e)}`);
+    }
+  }, SULK_MS).unref();
 }
 
 /** Commands whose answer only the asker sees: linking, private screenshots, overlay keys and leadership. */
