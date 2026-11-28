@@ -1,4 +1,4 @@
-import { SlashCommandBuilder } from "discord.js";
+import { ActivityType, SlashCommandBuilder } from "discord.js";
 /**
  * /fuckoff: an in-joke that belongs to one member. When Littlegrayfoxy sends Carlos away, Carlos goes off to sulk
  * and ignores Littlegrayfoxy's commands for a while; everyone else gets a polite no. It is left out of /help and the
@@ -56,6 +56,13 @@ export function timeLeft(ms) {
 }
 export const pick = (lines, random = Math.random) => lines[Math.min(lines.length - 1, Math.floor(random() * lines.length))] ?? "";
 export const fill = (line, ms) => line.replaceAll("{left}", timeLeft(ms));
+/** Carlos's Discord status while sulking: Do Not Disturb with a custom status. */
+export const SULKING = {
+    status: "dnd",
+    activities: [{ type: ActivityType.Custom, name: "Sulking", state: "Sulking in the cellar" }],
+};
+/** Carlos's normal status (Carlos sets no other). */
+export const BACK = { status: "online", activities: [] };
 /** Remembers until when Carlos sulks. Lost on restart, which is fine: Carlos forgives on a reboot. */
 export class Sulk {
     until = 0;
