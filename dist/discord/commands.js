@@ -47,6 +47,13 @@ export const whoisCommand = withHelp(new SlashCommandBuilder()
     .addStringOption((o) => o.setName("name").setDescription("The player's complete in-game name").setMaxLength(32))
     .addStringOption((o) => o.setName("uid").setDescription("The player's uid (the number on the profile)").setMaxLength(20))
     .addIntegerOption((o) => o.setName("kingdom").setDescription("The player's Kingdom, to narrow a name down").setMinValue(1).setMaxValue(9999)));
+/** /tracker: a player from the Last Asylum Tracker by name, suggested from the sheets, with what the sheets know. */
+export const trackerCommand = withHelp(new SlashCommandBuilder()
+    .setName("tracker")
+    .setDescription("A player from the Last Asylum Tracker, with what our sheets know: location, Might, alliance, intel")
+    .setDMPermission(false)
+    .addStringOption((o) => o.setName("name").setDescription("Pick a suggested name, or type the complete in-game name").setAutocomplete(true).setMinLength(2).setMaxLength(60))
+    .addIntegerOption((o) => o.setName("kingdom").setDescription("The player's Kingdom, to narrow a name down").setMinValue(1).setMaxValue(9999)));
 /** /alliance: an alliance and its roster from the Last Asylum Tracker, by tag or full name in one Kingdom. */
 export const allianceCommand = withHelp(new SlashCommandBuilder()
     .setName("alliance")
@@ -152,6 +159,7 @@ const NEEDS = {
     iam: [["name"]],
     player: [["name"]],
     whois: [["name", "uid"]],
+    tracker: [["name"]],
     alliance: [["search"]],
     whisper: [WHISPER_OPTIONS],
     faq: [["topic"]],
@@ -189,7 +197,7 @@ export function buildCommands(sheets) {
     if (sheets.stats)
         list.push(playerCommand);
     if (sheets.members)
-        list.push(whoisCommand, allianceCommand);
+        list.push(trackerCommand, whoisCommand, allianceCommand);
     if (sheets.coachman)
         list.push(rotationCommand);
     const faq = faqCommand(sheets);

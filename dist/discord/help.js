@@ -56,6 +56,21 @@ export const MEMBER_HELP = [
         ],
     },
     {
+        name: "tracker",
+        sheet: "members",
+        summary: "A player from the tracker, with what our sheets know",
+        details: "Looks a player up on the Last Asylum Tracker: where they sit on the map, Might, Sanctuary level, kills, alliance " +
+            "and rank. Type part of a name and pick from the suggestions (our members and players seen in reports), or type " +
+            "the complete in-game name of anyone else. When our sheets know the player, their squads and what reports showed " +
+            "come with it. The tracker only knows what the map showed when someone last pressed Update Map: press Update Map " +
+            "on the Kingdom's map (the button under the card), wait until it has finished, then press Update. Everyone in the " +
+            "channel sees the card.",
+        examples: [
+            ["/tracker name: sa", "Pick from the names that contain \"sa\"."],
+            ["/tracker name: Sam kingdom: 101", "The Sam of Kingdom 101."],
+        ],
+    },
+    {
         name: "whois",
         sheet: "members",
         summary: "Any player of the game, from the tracker",

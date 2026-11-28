@@ -2,7 +2,7 @@ import { z } from "zod";
 import { fold } from "../members/members.js";
 import { sideLabel } from "./card.js";
 /**
- * Everyone /player can find: our members and the players of other alliances seen in reports (Alliance
+ * Everyone /player and /tracker can find: our members and the players of other alliances seen in reports (Alliance
  * Statistics, action "people"). The sheet takes several seconds for it, and autocomplete must answer within 3,
  * so the list is kept and refreshed in the background.
  */
@@ -11,6 +11,8 @@ const person = z.object({
     member: z.boolean().catch(false),
     kingdom: z.coerce.string().optional().catch(undefined),
     alliance: z.coerce.string().optional().catch(undefined),
+    /** The Player ID where a sheet knows it (member list, Map Positions); /tracker asks the tracker by it. */
+    uid: z.coerce.string().optional().catch(undefined),
 });
 export function readPeople(raw) {
     const parsed = z.array(z.unknown()).safeParse(raw);
