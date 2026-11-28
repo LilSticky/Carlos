@@ -23,6 +23,28 @@ export interface Sheet {
   startRecording(recording: RecordingToSend): Promise<RecordingStart>;
   /** One part of the video, in order 0 .. parts - 1, each `partBytes` long but the last. */
   sendPart(id: string, index: number, bytes: Uint8Array): Promise<void>;
+  /** What these uploads earned once read (up to UPLOAD_RANKS_MAX IDs per call). */
+  uploadRanks(uploadIds: readonly string[]): Promise<UploadRank[]>;
+}
+
+/** The most upload IDs one uploadRanks call takes (the sheet's limit). */
+export const UPLOAD_RANKS_MAX = 50;
+
+/** A rank like a covert op's: N, R, SR, SSR or UR with 1 to 6 stars. */
+export interface IntelRank {
+  readonly tier: "N" | "R" | "SR" | "SSR" | "UR";
+  readonly stars: number;
+}
+
+/**
+ * An upload as the Upload Inbox sees it: waiting (not read yet, or the reading failed), done (its intel points and
+ * rank, rank null below the first step), gone (no such row, or rejected).
+ */
+export interface UploadRank {
+  readonly uploadId: string;
+  readonly status: "waiting" | "done" | "gone";
+  readonly points: number | null;
+  readonly rank: IntelRank | null;
 }
 
 export interface RecordingKind {
@@ -80,6 +102,15 @@ const recordingStart = z.object({
   partBytes: z.number().int().positive(),
   name: z.string().min(1),
 });
+
+const uploadRankList = z.array(
+  z.object({
+    uploadId: z.string().min(1),
+    status: z.enum(["waiting", "done", "gone"]),
+    points: z.number().nullable(),
+    rank: z.object({ tier: z.enum(["N", "R", "SR", "SSR", "UR"]), stars: z.number().int().min(1).max(6) }).nullable(),
+  }),
+);
 
 function readable<T>(schema: z.ZodType<T>, value: unknown): T {
   const parsed = schema.safeParse(value);
@@ -172,6 +203,10 @@ export function createSheet(options: SheetOptions): Sheet {
     async sendPart(id, index, bytes) {
       // a part is 8 MiB: the sheet takes a minute at most, but give it room
       await call("part", { id, index, b64: Buffer.from(bytes).toString("base64") }, options.timeoutMs ?? 300_000);
+    },
+    async uploadRanks(uploadIds) {
+      if (!uploadIds.length) return [];
+      return readable(uploadRankList, (await call("uploadRanks", { uploadIds: [...uploadIds] }))["uploads"]);
     },
   };
 }

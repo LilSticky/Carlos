@@ -39,6 +39,35 @@ describe("sheet", () => {
     expect(f.calls[0]).toEqual({ secret: SECRET, action: "picture", args: { name: "alpha", uploadId: "dc-123456789", index: 0, count: 2, b64: "/9gB" } });
   });
 
+  it("asks what uploads earned and reads their ranks", async () => {
+    const uploads = [
+      { uploadId: "dc-1", status: "done", points: 63, rank: { tier: "SSR", stars: 5 } },
+      { uploadId: "dc-2", status: "waiting", points: null, rank: null },
+    ];
+    const f = fakeFetch(() => json({ ok: true, result: { uploads } }));
+    const sheet = createSheet({ url: URL_, secret: SECRET, fetch: f.fetch });
+    expect(await sheet.uploadRanks(["dc-1", "dc-2"])).toEqual(uploads);
+    expect(f.calls[0]).toEqual({ secret: SECRET, action: "uploadRanks", args: { uploadIds: ["dc-1", "dc-2"] } });
+  });
+
+  it("does not ask about no uploads, and refuses a rank it cannot read", async () => {
+    const f = fakeFetch(() => json({ ok: true, result: { uploads: [{ uploadId: "dc-1", status: "done", points: 1, rank: { tier: "MR", stars: 1 } }] } }));
+    const sheet = createSheet({ url: URL_, secret: SECRET, fetch: f.fetch });
+    expect(await sheet.uploadRanks([])).toEqual([]);
+    expect(f.calls).toEqual([]);
+    await expect(sheet.uploadRanks(["dc-1"])).rejects.toThrow(SheetError);
+  });
+
+  it("reads all five rarities with up to six stars, and refuses a seventh star", async () => {
+    const rank = (tier: string, stars: number) => [{ uploadId: "dc-1", status: "done", points: 1, rank: { tier, stars } }];
+    const ok = createSheet({ url: URL_, secret: SECRET, fetch: fakeFetch(() => json({ ok: true, result: { uploads: rank("N", 6) } })).fetch });
+    expect((await ok.uploadRanks(["dc-1"]))[0]?.rank).toEqual({ tier: "N", stars: 6 });
+    const r = createSheet({ url: URL_, secret: SECRET, fetch: fakeFetch(() => json({ ok: true, result: { uploads: rank("R", 1) } })).fetch });
+    expect((await r.uploadRanks(["dc-1"]))[0]?.rank).toEqual({ tier: "R", stars: 1 });
+    const bad = createSheet({ url: URL_, secret: SECRET, fetch: fakeFetch(() => json({ ok: true, result: { uploads: rank("UR", 7) } })).fetch });
+    await expect(bad.uploadRanks(["dc-1"])).rejects.toThrow(SheetError);
+  });
+
   it("passes the sheet's own error text on", async () => {
     const f = fakeFetch(() => json({ ok: false, error: "Many uploads right now. Please try again in an hour." }));
     await expect(createSheet({ url: URL_, secret: SECRET, fetch: f.fetch }).members()).rejects.toThrow(

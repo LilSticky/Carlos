@@ -27,7 +27,7 @@ import { assignName, claimName, type IamDeps } from "../members/iam.js";
 import { suggestMembers, type MemberList } from "../members/members.js";
 import { SheetError } from "../sheet/sheet.js";
 import type { UploadDeps } from "../uploads/upload.js";
-import { sendUpload } from "../uploads/upload.js";
+import { sendUpload, uploadIdOf } from "../uploads/upload.js";
 import { buildCommands, faqText, leadText, WHISPER_OPTIONS, wantsHelp } from "./commands.js";
 import { findHelp, helpDetails, helpOverview } from "./help.js";
 import { canRetryUpload, exportText, iamText, linkText, overlayText, uploadText } from "./texts.js";
@@ -54,12 +54,12 @@ import {
 } from "../tracker/tracker.js";
 import { syncGuide, type GuideDeps } from "./guide-forum.js";
 import { startScoresBoard, type ScoresDeps } from "./scores-board.js";
+import { startRankWatch, type RankWatchDeps } from "./rank-watch.js";
 import { catchUpVideos, VIDEO_MENU, videoMenu, videoPost, type VideoDeps } from "./video-inbox.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 
 /** Littlegrayfoxy's /fuckoff: while Carlos sulks, Littlegrayfoxy's commands get a snub instead of an answer. */
 const sulk = new Sulk();
-
 
 export interface Wiring {
   readonly config: Config;
@@ -86,6 +86,8 @@ export interface Wiring {
   readonly guide?: GuideDeps;
   /** The intel scoreboard post in the guide forum, kept up to date; only with GUIDE_FORUM_ID. */
   readonly scores?: ScoresDeps;
+  /** The rank reaction on each read upload in the upload channel. */
+  readonly ranks?: RankWatchDeps;
   readonly log: (line: string) => void;
 }
 
@@ -111,6 +113,7 @@ export async function connect(w: Wiring): Promise<Client> {
     if (w.quests?.channelId) startQuestBoard(ready, w.quests);
     if (w.guide) void syncGuide(ready, w.guide).catch((e: unknown) => w.log(`Guide forum not updated: ${String(e)}`));
     if (w.scores) startScoresBoard(ready, w.scores);
+    if (w.ranks) startRankWatch(ready, w.ranks);
     if (w.video) void catchUpVideos(ready, w.video).catch((e: unknown) => w.log(`Video inbox catch-up failed: ${String(e)}`));
   });
 
@@ -693,6 +696,9 @@ async function sendPost(message: Message, uploadKey: string, w: Wiring) {
   );
   await working?.users.remove(message.client.user.id).catch(() => undefined);
   if (outcome.kind === "failed" && outcome.setup) w.log(`Upload ${message.id}: ${outcome.error}`);
+  if (outcome.kind === "sent") {
+    w.ranks?.store.add({ uploadId: uploadIdOf(uploadKey), channelId: message.channelId, messageId: message.id, sentAt: new Date() });
+  }
   return outcome;
 }
 

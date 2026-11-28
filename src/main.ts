@@ -19,6 +19,7 @@ import { questCards, type QuestDeps } from "./discord/quest-board.js";
 import { readKvkNext } from "./kvk/kvk.js";
 import { serverClock } from "./scores/days.js";
 import { VideoStore } from "./storage/video-store.js";
+import { RankStore } from "./storage/rank-store.js";
 import type { RecordingKind } from "./sheet/sheet.js";
 import { MAX_VIDEO_BYTES } from "./recordings/recording.js";
 import { download, toJpeg } from "./uploads/jpeg.js";
@@ -173,6 +174,7 @@ const client = await connect({
         },
       }
     : {}),
+  ranks: { sheet, store: new RankStore(db), now: () => new Date(), log },
   log,
 });
 

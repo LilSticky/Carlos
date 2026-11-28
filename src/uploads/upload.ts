@@ -75,7 +75,7 @@ export async function sendUpload(
     }
   }
 
-  const uploadId = `dc-${message.messageId}`;
+  const uploadId = uploadIdOf(message.messageId);
   let sent = 0;
   try {
     for (const [index, jpeg] of jpegs.entries()) {
@@ -86,6 +86,11 @@ export async function sendUpload(
     return failed(e, sent, jpegs.length);
   }
   return { kind: "sent", member, count: jpegs.length, skipped };
+}
+
+/** The Upload Inbox ID of a Discord upload: from the post's ID, or the Retry press's ID. */
+export function uploadIdOf(key: string): string {
+  return `dc-${key}`;
 }
 
 function failed(e: unknown, sent: number, count: number): UploadOutcome {
