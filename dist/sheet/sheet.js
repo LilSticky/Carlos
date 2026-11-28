@@ -1,4 +1,6 @@
 import { z } from "zod";
+/** The most upload IDs one uploadRanks call takes (the sheet's limit). */
+export const UPLOAD_RANKS_MAX = 50;
 /** The sheet refused or could not be reached. The message is fit to show to the member. */
 export class SheetError extends Error {
     setup;
@@ -23,6 +25,12 @@ const recordingStart = z.object({
     partBytes: z.number().int().positive(),
     name: z.string().min(1),
 });
+const uploadRankList = z.array(z.object({
+    uploadId: z.string().min(1),
+    status: z.enum(["waiting", "done", "gone"]),
+    points: z.number().nullable(),
+    rank: z.object({ tier: z.enum(["N", "R", "SR", "SSR", "UR"]), stars: z.number().int().min(1).max(6) }).nullable(),
+}));
 function readable(schema, value) {
     const parsed = schema.safeParse(value);
     if (!parsed.success)
@@ -107,6 +115,11 @@ export function createSheet(options) {
         async sendPart(id, index, bytes) {
             // a part is 8 MiB: the sheet takes a minute at most, but give it room
             await call("part", { id, index, b64: Buffer.from(bytes).toString("base64") }, options.timeoutMs ?? 300_000);
+        },
+        async uploadRanks(uploadIds) {
+            if (!uploadIds.length)
+                return [];
+            return readable(uploadRankList, (await call("uploadRanks", { uploadIds: [...uploadIds] }))["uploads"]);
         },
     };
 }

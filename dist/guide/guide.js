@@ -115,6 +115,7 @@ export function guidePosts(ctx) {
                 text: `# ${upload}\n` +
                     "- Post up to **10 screenshots at once**. No text needed, no cropping.\n" +
                     "- Carlos reads them for you, and the officers get the numbers. Every report earns **intel points**.\n" +
+                    "- Once read, your post gets a **rank** for the new intel it brought, like a covert op: N, R, SR, SSR or UR, 1 to 6 stars.\n" +
                     "- Something went wrong? Press **Retry** under Carlos's answer.\n" +
                     "- Private? Use **/whisper** instead.\n\n" +
                     "Which screens, with an example of each:",

@@ -8,7 +8,7 @@ import { farmCard, farmOptions, farmsText, readFarmList, readHit, readRetrace } 
 import { assignName, claimName } from "../members/iam.js";
 import { suggestMembers } from "../members/members.js";
 import { SheetError } from "../sheet/sheet.js";
-import { sendUpload } from "../uploads/upload.js";
+import { sendUpload, uploadIdOf } from "../uploads/upload.js";
 import { buildCommands, faqText, leadText, WHISPER_OPTIONS, wantsHelp } from "./commands.js";
 import { findHelp, helpDetails, helpOverview } from "./help.js";
 import { canRetryUpload, exportText, iamText, linkText, overlayText, uploadText } from "./texts.js";
@@ -22,6 +22,7 @@ import { siegeButton, siegeNow, startSiegeBoard } from "./siege-board.js";
 import { allianceEmbed, allianceNotFoundText, ambiguousText, matchOptions, playerArgs, playerEmbed, playerNotFoundText, readAllianceAnswer, readPlayerAnswer, rosterOptions, } from "../tracker/tracker.js";
 import { syncGuide } from "./guide-forum.js";
 import { startScoresBoard } from "./scores-board.js";
+import { startRankWatch } from "./rank-watch.js";
 import { catchUpVideos, VIDEO_MENU, videoMenu, videoPost } from "./video-inbox.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 /** Littlegrayfoxy's /fuckoff: while Carlos sulks, Littlegrayfoxy's commands get a snub instead of an answer. */
@@ -52,6 +53,8 @@ export async function connect(w) {
             void syncGuide(ready, w.guide).catch((e) => w.log(`Guide forum not updated: ${String(e)}`));
         if (w.scores)
             startScoresBoard(ready, w.scores);
+        if (w.ranks)
+            startRankWatch(ready, w.ranks);
         if (w.video)
             void catchUpVideos(ready, w.video).catch((e) => w.log(`Video inbox catch-up failed: ${String(e)}`));
     });
@@ -635,6 +638,9 @@ async function sendPost(message, uploadKey, w) {
     await working?.users.remove(message.client.user.id).catch(() => undefined);
     if (outcome.kind === "failed" && outcome.setup)
         w.log(`Upload ${message.id}: ${outcome.error}`);
+    if (outcome.kind === "sent") {
+        w.ranks?.store.add({ uploadId: uploadIdOf(uploadKey), channelId: message.channelId, messageId: message.id, sentAt: new Date() });
+    }
     return outcome;
 }
 async function upload(message, w) {
