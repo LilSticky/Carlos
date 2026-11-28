@@ -3,12 +3,18 @@ import { buildCommands } from "./commands.js";
 import { fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, timeLeft } from "./fuckoff.js";
 
 describe("/fuckoff", () => {
-  it("belongs to LittleGrayFoxy only, however the linked name is written", () => {
-    expect(isOwner("LittleGrayFoxy")).toBe(true);
+  it("belongs to Littlegrayfoxy only, however the linked name is written", () => {
+    expect(isOwner("Littlegrayfoxy")).toBe(true);
     expect(isOwner("littlegrayfoxy")).toBe(true);
     expect(isOwner("Little Gray Foxy")).toBe(true);
     expect(isOwner("LittleGrayFox")).toBe(false);
     expect(isOwner(undefined)).toBe(false);
+  });
+
+  it("also knows Littlegrayfoxy by the Discord username, without /iam", () => {
+    expect(isOwner(undefined, "littlegrayfoxy")).toBe(true);
+    expect(isOwner("Someone", "littlegrayfoxy")).toBe(true);
+    expect(isOwner(undefined, "someone_else")).toBe(false);
   });
 
   it("sulks for five minutes, then comes back", () => {

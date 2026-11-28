@@ -57,7 +57,7 @@ import { startScoresBoard, type ScoresDeps } from "./scores-board.js";
 import { catchUpVideos, VIDEO_MENU, videoMenu, videoPost, type VideoDeps } from "./video-inbox.js";
 import { ALREADY_GONE, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk } from "./fuckoff.js";
 
-/** LittleGrayFoxy's /fuckoff: while Carlos sulks, LittleGrayFoxy's commands get a snub instead of an answer. */
+/** Littlegrayfoxy's /fuckoff: while Carlos sulks, Littlegrayfoxy's commands get a snub instead of an answer. */
 const sulk = new Sulk();
 
 
@@ -175,19 +175,19 @@ async function autocomplete(interaction: AutocompleteInteraction, w: Wiring): Pr
     .catch(() => undefined);
 }
 
-/** True while Carlos sulks and the asker is LittleGrayFoxy. */
+/** True while Carlos sulks and the asker is Littlegrayfoxy. */
 function sulking(interaction: ChatInputCommandInteraction, w: Wiring): boolean {
-  return sulk.left(Date.now()) > 0 && isOwner(w.upload.memberOf(interaction.user.id));
+  return sulk.left(Date.now()) > 0 && isOwner(w.upload.memberOf(interaction.user.id), interaction.user.username);
 }
 
 /**
- * /fuckoff and LittleGrayFoxy's commands while Carlos sulks. LittleGrayFoxy sends Carlos away (a line in the
- * channel); while Carlos is gone, LittleGrayFoxy gets only a private snub. Anyone else gets a polite no.
+ * /fuckoff and Littlegrayfoxy's commands while Carlos sulks. Littlegrayfoxy sends Carlos away (a line in the
+ * channel); while Carlos is gone, Littlegrayfoxy gets only a private snub. Anyone else gets a polite no.
  */
 async function fuckoff(interaction: ChatInputCommandInteraction, w: Wiring): Promise<void> {
   const now = Date.now();
   const left = sulk.left(now);
-  if (!isOwner(w.upload.memberOf(interaction.user.id))) {
+  if (!isOwner(w.upload.memberOf(interaction.user.id), interaction.user.username)) {
     await interaction.reply({ content: pick(NOT_YOURS), flags: MessageFlags.Ephemeral, allowedMentions: NO_PINGS });
     return;
   }
