@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cut, percent, short, table } from "./format.js";
+import { cut, dayMonth, percent, short, table } from "./format.js";
 /**
  * The player card: what anyone may know about a player's combat strength. It comes from Alliance Statistics
  * (stats/BotActions.js, action "card"), which leaves out every value it does not know; so does the card. Member
@@ -41,7 +41,10 @@ const screenshotSquad = z.object({
     might: num,
     heroes: z.array(z.object({ hero: z.string(), level: num, stars: num })).catch([]),
 });
-/** A row of the vault's Squad Roster (Rosters.js of Alliance Members): one lineup kept for one kind of fight. */
+/**
+ * A row of the vault's Squad Roster (Rosters.js of Alliance Members: a usual squad, an upgrade of one or an
+ * older lineup) or of its Top Setups (a lineup that did best for one purpose), same columns.
+ */
 const rosterRow = z.object({
     group: z.string(),
     setup: z.string(),
@@ -94,6 +97,7 @@ const player = z.object({
         squads: z.array(squad).catch([]),
         arena: z.object({ rank: num, points: num, tier: str, seen: str }).optional().catch(undefined),
         roster: z.array(rosterRow).catch([]),
+        setups: z.array(rosterRow).catch([]),
     })
         .optional()
         .catch(undefined),
@@ -244,41 +248,144 @@ function screenshotEmbed(p) {
         footer: { text: `Screenshot of ${s.date ?? "?"} · hero level/stars` },
     };
 }
+/** What a setup is ranked by, and its number: soldiers lost (fewer is better), damage or power of one kind. */
+function rosterScore(r) {
+    if (/bait|fewest/i.test(r.setup))
+        return { kind: "losses", n: r.losses, lower: true };
+    if (r.group === "Demon King" || /damage/i.test(r.setup) || /most damage/i.test(r.note ?? ""))
+        return { kind: "damage", n: r.damage, lower: false };
+    return { kind: `power ${r.powerFrom ?? ""}`, n: r.power, lower: false };
+}
+/**
+ * The one setup of a purpose the card shows: the best among the rows ranked the same way as the first (the
+ * sheet puts the main criterion first, so a bait squad never outranks the strongest lineup).
+ */
+function bestOfPurpose(rows) {
+    const kind = rows[0] && rosterScore(rows[0]).kind;
+    return rows
+        .filter((r) => rosterScore(r).kind === kind)
+        .reduce((best, r) => {
+        const a = rosterScore(r), b = best && rosterScore(best);
+        if (!b || b.n === undefined)
+            return r;
+        if (a.n === undefined)
+            return best;
+        return (a.lower ? a.n < b.n : a.n > b.n) ? r : best;
+    }, undefined);
+}
 /** What a setup is ranked by: damage, soldiers lost, or power ("-" when no report showed it). */
 function rosterValue(r) {
     if (/bait|fewest/i.test(r.setup))
         return r.losses !== undefined ? `${r.losses.toLocaleString("en-US")} lost` : "-";
-    if (r.group === "Demon King" || /damage/i.test(r.setup))
+    if (r.group === "Demon King" || /damage/i.test(r.setup) || /most damage/i.test(r.note ?? ""))
         return r.damage !== undefined ? `${short(r.damage)} damage` : "-";
     if (r.power === undefined)
         return "-";
     return /might/i.test(r.powerFrom ?? "") ? `${short(r.power)} Might` : short(r.power);
 }
+/** "Annie 140 9*, Bruno 120" -> one hero per line, "Annie · Lv 140 · 9★". */
+function heroLines(text) {
+    if (!text)
+        return "-# heroes not seen";
+    return text
+        .split(", ")
+        .map((h) => {
+        const m = /^(.*?)(?: (\d+))?(?: (\d+)\*)?$/.exec(h.trim());
+        if (!m)
+            return h;
+        return [m[1], m[2] ? `Lv ${m[2]}` : "", m[3] ? `${m[3]}★` : ""].filter(Boolean).join(" · ");
+    })
+        .join("\n");
+}
+/** "Annie 140 9*, Bruno 120" -> "Annie, Bruno". */
+function heroNames(text) {
+    return text ? text.split(", ").map((h) => h.replace(/(?: \d+)?(?: \d+\*)?$/, "")).join(", ") : "heroes not seen";
+}
+/** An empty inline field: after every second one it keeps a grid of two columns (Discord puts three in a row). */
+const SPACER = { name: "​", value: "​", inline: true };
+function grid(cells, columns = 2) {
+    const out = [];
+    cells.forEach((c, i) => {
+        out.push({ ...c, inline: true });
+        if (columns === 2 && i % 2 === 1 && i < cells.length - 1)
+            out.push(SPACER);
+    });
+    if (columns === 2 && cells.length % 2 === 1 && cells.length > 1)
+        out.push(SPACER);
+    return out;
+}
+const groupOf = (rows, group) => rows.filter((r) => r.group === group);
 /**
- * The squad setups of the player (Squad Roster of the vault): one field per kind of fight, one line per
- * lineup. A player has four squad slots but fields other lineups against players, bosses and events.
+ * The everyday squads of the player (Squad Roster of the vault) in a grid: one cell per usual squad with its
+ * heroes, then the latest upgrades as shoutouts, then per squad what it had before.
  */
 export function rosterEmbed(p) {
     const rows = p.intel?.roster ?? [];
     if (!rows.length)
         return undefined;
-    const fields = [];
-    for (const r of rows) {
-        const heroes = r.heroes ? r.heroes.replace(/(\d)\*/g, "$1★") : "heroes not seen";
-        const tail = [r.bonus ? `${r.bonus} bonus` : "", r.seen ?? ""].filter(Boolean).join(" · ");
-        const line = `${r.setup}: **${rosterValue(r)}** ${heroes}${tail ? ` · ${tail}` : ""}`;
-        const last = fields[fields.length - 1];
-        const sameGroup = last?.name.replace(/ \(more\)$/, "") === r.group;
-        if (last && sameGroup && last.value.length + line.length < 1000)
-            last.value += `\n${line}`;
-        else if (fields.length < 25)
-            fields.push({ name: sameGroup ? `${r.group} (more)` : r.group, value: cut(line, 1024), inline: false });
+    const usual = groupOf(rows, "Usual squads").map((r) => ({
+        name: `${r.setup} · ${rosterValue(r)}`,
+        value: cut(`${heroLines(r.heroes)}\n-# ${[r.bonus ? `${r.bonus} bonus` : "", r.seen ? `seen ${dayMonth(r.seen)}` : ""].filter(Boolean).join(" · ") || "​"}`, 1024),
+    }));
+    const ups = groupOf(rows, "Recent upgrades").map((r) => `↑ **${r.setup}** · ${(r.note ?? "upgraded").replace(/ -> /g, " → ")}${r.seen ? ` · ${dayMonth(r.seen)}` : ""}`);
+    const before = new Map();
+    for (const r of groupOf(rows, "Older variations")) {
+        const squad = r.setup.replace(/, earlier \d+$/, "");
+        const lines = before.get(squad) ?? [];
+        lines.push(`**${rosterValue(r)}** ${r.note || heroNames(r.heroes)}${r.seen ? `\n-# last seen ${dayMonth(r.seen)}` : ""}`);
+        before.set(squad, lines);
     }
+    const fields = [
+        ...grid(usual),
+        ...field("Recent upgrades", ups.join("\n"), false),
+        ...grid([...before].map(([squad, lines]) => ({ name: `${squad} before`, value: cut(lines.join("\n"), 1024) })), 3),
+    ];
     return {
         color: p.member ? COLORS.ours : COLORS.theirs,
-        title: "Squad setups",
-        description: "The lineups kept per kind of fight. PvP calculated: never seen together, built from the heroes known.",
-        fields,
+        title: "Squads",
+        description: "-# The four squads fielded most outside events, no hero in two of them. Most used first.",
+        fields: fields.slice(0, 25),
+    };
+}
+/** Purposes of the Top Setups tab the card leaves out: an Undead Siege needs no squads of its own there. */
+const SETUPS_NOT_ON_CARD = new Set(["Undead Siege"]);
+/** Rows grouped by `keyOf`, in the order they come. */
+function groupBy(rows, keyOf) {
+    const out = new Map();
+    for (const r of rows)
+        out.set(keyOf(r), [...(out.get(keyOf(r)) ?? []), r]);
+    return out;
+}
+/**
+ * The lineups that did best per purpose (Top Setups of the vault), kept apart from the everyday squads: a grid
+ * with one cell per purpose and the one lineup that did best there (bestOfPurpose). The Demon King Blight gets
+ * one per form; forms where the same heroes did best share a cell.
+ */
+export function setupsEmbed(p) {
+    const rows = (p.intel?.setups ?? []).filter((r) => !SETUPS_NOT_ON_CARD.has(r.group));
+    if (!rows.length)
+        return undefined;
+    const label = (r) => r.setup.replace(/ \d+$/, "");
+    // "Fewest losses" and "Most damage" only repeat the value: the note says where instead (or nothing)
+    const what = (r) => /^(fewest losses|most damage)$/i.test(label(r)) ? (r.note ?? "").replace(/^\w/, (c) => c.toLowerCase()) : label(r);
+    const cells = [];
+    for (const [name, list] of groupBy(rows, (r) => r.group)) {
+        const best = (name === "Demon King" ? [...groupBy(list, label).values()] : [list])
+            .map(bestOfPurpose)
+            .filter((r) => !!r);
+        // the same heroes best against several forms: one cell that lists each form
+        for (const same of groupBy(best, (r) => r.heroes || `unseen ${label(r)}`).values()) {
+            const lines = same.map((r) => `**${rosterValue(r)}** ${what(r)}`.trim()).join("\n");
+            cells.push({ name, value: cut(`${lines}\n${heroLines(same[0].heroes)}`, 1024) });
+        }
+    }
+    if (!cells.length)
+        return undefined;
+    return {
+        color: p.member ? COLORS.ours : COLORS.theirs,
+        title: "Top setups",
+        description: "-# The lineup that did best for each purpose or event, compared only with lineups of the same kind.",
+        fields: grid(cells, 3).slice(0, 25),
     };
 }
 /** All embeds of a card, within Discord's limits (10 embeds, 6000 characters in one message). */
@@ -290,6 +397,9 @@ export function cardEmbeds(answer) {
     const roster = rosterEmbed(p);
     if (roster)
         list.push(roster);
+    const setups = setupsEmbed(p);
+    if (setups)
+        list.push(setups);
     const shot = screenshotEmbed(p);
     if (shot)
         list.push(shot);
@@ -298,12 +408,17 @@ export function cardEmbeds(answer) {
     const out = [];
     let size = 0;
     for (const e of list) {
-        const n = JSON.stringify(e).length;
-        if (out.length && size + n > 5800)
-            break;
+        const n = embedText(e);
+        if (out.length && (size + n > 5800 || out.length >= 10))
+            continue; // a later, smaller one may still fit
         out.push(e);
         size += n;
     }
     return out;
+}
+/** The characters Discord counts against its 6000 per message: title, description, fields, footer, author. */
+export function embedText(e) {
+    const fields = (e.fields ?? []).reduce((a, f) => a + f.name.length + f.value.length, 0);
+    return (e.title ?? "").length + (e.description ?? "").length + fields + (e.footer?.text ?? "").length + (e.author?.name ?? "").length;
 }
 //# sourceMappingURL=card.js.map
