@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardEmbeds, COLORS, epigraphText, factionBonusText, gearText, readCard } from "./card.js";
+import { cardEmbeds, COLORS, embedText, epigraphText, factionBonusText, gearText, readCard } from "./card.js";
 
 const heroes = [
   { hero: "Hero A", level: 140, stars: 8, gear: "20/40/20/30", gearQuality: "orange/orange/orange/orange", skills: "12/20/14/15", faction: "Warrior" },
@@ -81,25 +81,75 @@ describe("cardEmbeds", () => {
     expect(p?.description).toContain("Nothing known yet");
   });
 
-  it("lists the squad setups per kind of fight, one line per lineup", () => {
+  it("lists the usual squads, their recent upgrades and older variations", () => {
     const withRoster = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[] } } };
     withRoster.player.intel.roster = [
-      { group: "PvP seen", setup: "Pure Warrior 1", heroes: "Hero A 140 8*, Hero B 140 10*", bonus: "20%", power: 19600000, powerFrom: "Battle power", seen: "2026-11-24" },
-      { group: "PvP seen", setup: "Bait", heroes: "Hero D 50 2*", losses: 0, seen: "2026-11-21" },
-      { group: "PvP calculated", setup: "Mightiest 5", heroes: "Hero A 140 8*", bonus: "10%", power: 8626140, powerFrom: "Hero Might + 10%" },
-      { group: "Demon King", setup: "Warrior 1", damage: 1577535551, seen: "2026-11-25" },
-      { group: "Undead Siege", setup: "2026-11-24 squad 1", power: 12800000, losses: 2 },
+      { group: "Usual squads", setup: "Squad 1", heroes: "Hero A 140 8*, Hero B 140 10*", bonus: "20%", power: 19600000, powerFrom: "Battle power", seen: "2026-11-24" },
+      { group: "Usual squads", setup: "Squad 2", heroes: "Hero F 120", power: 8626140, powerFrom: "Squad Might", seen: "2026-11-20" },
+      { group: "Recent upgrades", setup: "Squad 1", heroes: "Hero A 140 8*", power: 19600000, seen: "2026-11-24", note: "Hero B replaced Hero C: 17.1M -> 19.6M" },
+      { group: "Older variations", setup: "Squad 1, earlier 1", heroes: "Hero C 130", power: 17100000, powerFrom: "Battle power", seen: "2026-11-10", note: "Hero C instead of Hero B" },
     ];
     const embeds = cardEmbeds(readCard(withRoster)!);
-    const roster = embeds.find((e) => e.title === "Squad setups");
-    const f = Object.fromEntries((roster?.fields ?? []).map((x) => [x.name, x.value]));
-    expect(f["PvP seen"]).toBe(
-      "Pure Warrior 1: **19.6M** Hero A 140 8★, Hero B 140 10★ · 20% bonus · 2026-11-24\nBait: **0 lost** Hero D 50 2★ · 2026-11-21",
-    );
-    expect(f["PvP calculated"]).toBe("Mightiest 5: **8.6M Might** Hero A 140 8★ · 10% bonus");
-    expect(f["Demon King"]).toBe("Warrior 1: **1.6B damage** heroes not seen · 2026-11-25");
-    expect(f["Undead Siege"]).toBe("2026-11-24 squad 1: **12.8M** heroes not seen");
+    const roster = embeds.find((e) => e.title === "Squads");
+    const fields = roster?.fields ?? [];
+    const f = Object.fromEntries(fields.map((x) => [x.name, x.value]));
+    // a grid of two squads side by side, then the shoutouts across, then what each squad had before
+    expect(fields.slice(0, 2).every((x) => x.inline)).toBe(true);
+    expect(f["Squad 1 · 19.6M"]).toBe("Hero A · Lv 140 · 8★\nHero B · Lv 140 · 10★\n-# 20% bonus · seen 24.11.");
+    expect(f["Squad 2 · 8.6M Might"]).toBe("Hero F · Lv 120\n-# seen 20.11.");
+    expect(f["Recent upgrades"]).toBe("↑ **Squad 1** · Hero B replaced Hero C: 17.1M → 19.6M · 24.11.");
+    expect(fields.find((x) => x.name === "Recent upgrades")?.inline).toBe(false);
+    expect(f["Squad 1 before"]).toBe("**17.1M** Hero C instead of Hero B\n-# last seen 10.11.");
     expect(embeds[1]).toBe(roster); // right after the profile
+  });
+
+  it("shows the top setups apart in a grid, one lineup per purpose", () => {
+    const withSetups = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { setups: unknown[] } } };
+    withSetups.player.intel.setups = [
+      ...[1, 2, 3, 4].map((i) => ({ group: "Against players", setup: `Pure Warrior ${i}`, heroes: "Hero A 140 8*, Hero B 120", power: 10000000 * i, powerFrom: "Battle power" })),
+      { group: "Bait squad", setup: "Fewest losses 1", heroes: "Hero Z 50", losses: 0, note: "In a lost fight against players" },
+      { group: "Bait squad", setup: "Fewest losses 2", heroes: "Hero Y 60", losses: 40, note: "In the Cheese Trap" },
+      { group: "Demon King", setup: "vs Warrior form 1", heroes: "Hero K 150", damage: 1577535551 },
+      { group: "Demon King", setup: "vs Warrior form 2", heroes: "Hero L 150", damage: 900000000 },
+      { group: "Demon King", setup: "vs Ranger form 1", heroes: "Hero K 150", damage: 1900000000 },
+      { group: "Demon King", setup: "vs Warlock form 1", damage: 1200000000 },
+      { group: "Cheese Trap", setup: "Most damage 1", heroes: "Hero M 90", damage: 3100000 },
+      { group: "Undead Siege", setup: "2026-11-21 squad 1", heroes: "Hero N 90", power: 5000000, powerFrom: "Battle power" },
+      { group: "Other events", setup: "Elixir Scramble 1", damage: 2500000, note: "Most damage" },
+    ];
+    const embeds = cardEmbeds(readCard(withSetups)!);
+    const top = embeds.find((e) => e.title === "Top setups");
+    const cells = (top?.fields ?? []).filter((x) => x.name !== "​").map((x) => [x.name, x.value]);
+    expect(top?.fields?.every((x) => x.inline)).toBe(true);
+    expect(cells).toEqual([
+      // the strongest of the lineups ranked by power
+      ["Against players", "**40M** Pure Warrior\nHero A · Lv 140 · 8★\nHero B · Lv 120"],
+      // the fewest soldiers lost, wherever it was
+      ["Bait squad", "**0 lost** in a lost fight against players\nHero Z · Lv 50"],
+      // one per form; the forms where the same heroes did best share a cell
+      ["Demon King", "**1.6B damage** vs Warrior form\n**1.9B damage** vs Ranger form\nHero K · Lv 150"],
+      ["Demon King", "**1.2B damage** vs Warlock form\n-# heroes not seen"],
+      ["Cheese Trap", "**3.1M damage**\nHero M · Lv 90"],
+      // no Undead Siege on the card
+      ["Other events", "**2.5M damage** Elixir Scramble\n-# heroes not seen"],
+    ]);
+  });
+
+  it("keeps a full card with squads and setups within Discord's limits", () => {
+    const full = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[]; setups: unknown[] } } };
+    const heroes = "Hero Alpha 140 8*, Hero Bravo 140 10*, Hero Charlie 135 7*, Hero Delta 130 6*, Hero Echo 128 5*";
+    full.player.intel.roster = [
+      ...[1, 2, 3, 4].map((i) => ({ group: "Usual squads", setup: `Squad ${i}`, heroes, bonus: "20%", power: 19600000, powerFrom: "Battle power", seen: "2026-11-24" })),
+      ...[1, 2, 3].map((i) => ({ group: "Recent upgrades", setup: `Squad ${i}`, heroes, power: 19600000, seen: "2026-11-24", note: "Hero Bravo replaced Hero Foxtrot: 17.1M -> 19.6M" })),
+      ...[1, 2, 3, 4].flatMap((i) => [1, 2, 3].map((j) => ({ group: "Older variations", setup: `Squad ${i}, earlier ${j}`, heroes, power: 17100000, powerFrom: "Battle power", seen: "2026-11-10", note: "Hero Foxtrot instead of Hero Bravo" }))),
+    ];
+    full.player.intel.setups = ["Against players", "Canyon Conquest", "Calculated", "Demon King", "Cheese Trap", "Undead Siege", "Other events"].flatMap((g) =>
+      [1, 2, 3, 4].map((i) => ({ group: g, setup: `Setup ${i}`, heroes, power: 10000000 * i, powerFrom: "Battle power" })),
+    );
+    const embeds = cardEmbeds(readCard(full)!);
+    expect(embeds.map((e) => e.title)).toEqual(expect.arrayContaining(["Squads", "Top setups"]));
+    expect(embeds.reduce((a, e) => a + embedText(e), 0)).toBeLessThan(6000);
+    for (const e of embeds) expect((e.fields ?? []).length).toBeLessThanOrEqual(25);
   });
 
   it("stays within Discord's 6000 characters", () => {
@@ -107,7 +157,7 @@ describe("cardEmbeds", () => {
     big.player.intel.squads = [1, 2, 3, 4].map((n) => ({ ...memberAnswer.player.intel.squads[0]!, n }));
     const all = cardEmbeds(readCard(big)!);
     expect(all.length).toBeLessThanOrEqual(10);
-    expect(JSON.stringify(all).length).toBeLessThan(6000 + 500);
+    expect(all.reduce((a, e) => a + embedText(e), 0)).toBeLessThan(6000);
   });
 });
 
