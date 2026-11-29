@@ -26,7 +26,8 @@ export const MEMBER_HELP = [
     {
         name: "overlay",
         summary: "Your key for the overlay app (screenshots from the game)",
-        details: "The overlay app puts a button over the game that sends a screenshot straight to the officers. **/overlay** gives " +
+        details: "The overlay app puts a button over the game that sends a screenshot straight to the officers; Carlos then " +
+            "posts it in the upload channel under your name, like your own posts. **/overlay** gives " +
             "you your personal connect code: paste it into the app once. A new code turns your old one off. Only you see " +
             "it; keep it to yourself, because it sends screenshots under your name.",
         examples: [

@@ -18,6 +18,7 @@ import { questCards } from "./discord/quest-board.js";
 import { readKvkNext } from "./kvk/kvk.js";
 import { serverClock } from "./scores/days.js";
 import { RankStore } from "./storage/rank-store.js";
+import { OverlayStore } from "./storage/overlay-store.js";
 import { download, toJpeg } from "./uploads/jpeg.js";
 import { MAX_FILE_BYTES } from "./uploads/upload.js";
 // Wispbyte writes its panel variables to .env instead of exporting them; exported variables win.
@@ -66,6 +67,7 @@ const quests = {
     now: () => new Date(),
     log,
 };
+const rankStore = new RankStore(db);
 const client = await connect({
     config,
     memberList,
@@ -142,7 +144,16 @@ const client = await connect({
             },
         }
         : {}),
-    ranks: { sheet, store: new RankStore(db), now: () => new Date(), log },
+    ranks: { sheet, store: rankStore, now: () => new Date(), log },
+    overlayPosts: {
+        sheet,
+        store: new OverlayStore(db),
+        ranks: rankStore,
+        discordOf: (member) => links.holderOf(member, ""),
+        channelId: config.uploadChannelId,
+        now: () => new Date(),
+        log,
+    },
     log,
 });
 for (const signal of ["SIGINT", "SIGTERM"]) {

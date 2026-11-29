@@ -25,6 +25,7 @@ import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, t
 import { syncGuide } from "./guide-forum.js";
 import { startScoresBoard } from "./scores-board.js";
 import { startRankWatch } from "./rank-watch.js";
+import { startOverlayWatch } from "./overlay-watch.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 /** Littlegrayfoxy's /fuckoff: while Carlos sulks, Littlegrayfoxy's commands get a snub instead of an answer. */
 const sulk = new Sulk();
@@ -56,6 +57,8 @@ export async function connect(w) {
             startScoresBoard(ready, w.scores);
         if (w.ranks)
             startRankWatch(ready, w.ranks);
+        if (w.overlayPosts)
+            startOverlayWatch(ready, w.overlayPosts);
     });
     client.on(Events.InteractionCreate, (interaction) => {
         if (interaction.guildId !== w.config.guildId)

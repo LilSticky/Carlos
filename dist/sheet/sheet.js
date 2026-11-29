@@ -24,6 +24,12 @@ const uploadRankList = z.array(z.object({
     points: z.number().nullable(),
     rank: z.object({ tier: z.enum(["N", "R", "SR", "SSR", "UR"]), stars: z.number().int().min(1).max(6) }).nullable(),
 }));
+const overlayUploadList = z.array(z.object({
+    uploadId: z.string().regex(/^ovl-[A-Za-z0-9-]{4,36}$/),
+    member: z.string().min(1),
+    at: z.iso.datetime(),
+    count: z.number().int().min(1).max(10),
+}));
 function readable(schema, value) {
     const parsed = schema.safeParse(value);
     if (!parsed.success)
@@ -102,6 +108,16 @@ export function createSheet(options) {
             if (!uploadIds.length)
                 return [];
             return readable(uploadRankList, (await call("uploadRanks", { uploadIds: [...uploadIds] }))["uploads"]);
+        },
+        async overlayUploads(since) {
+            const list = readable(overlayUploadList, (await call("overlayUploads", { since: since.toISOString() }))["uploads"]);
+            return list.map((u) => ({ ...u, at: new Date(u.at) }));
+        },
+        async overlayPicture(uploadId, index) {
+            const b64 = (await call("overlayPicture", { uploadId, index }))["b64"];
+            if (typeof b64 !== "string" || !b64)
+                throw new SheetError("The alliance sheet sent an answer Carlos cannot read.", true);
+            return new Uint8Array(Buffer.from(b64, "base64"));
         },
     };
 }
