@@ -69,17 +69,6 @@ export const playerCommand = withHelp(
     ),
 );
 
-/** /whois: any player of the game from the Last Asylum Tracker, by uid or complete name. */
-export const whoisCommand = withHelp(
-  new SlashCommandBuilder()
-    .setName("whois")
-    .setDescription("Any player of the game from the Last Asylum Tracker: Might, alliance, rank, where they sit")
-    .setDMPermission(false)
-    .addStringOption((o) => o.setName("name").setDescription("The player's complete in-game name").setMaxLength(32))
-    .addStringOption((o) => o.setName("uid").setDescription("The player's uid (the number on the profile)").setMaxLength(20))
-    .addIntegerOption((o) => o.setName("kingdom").setDescription("The player's Kingdom, to narrow a name down").setMinValue(1).setMaxValue(9999)),
-);
-
 /** /tracker: a player from the Last Asylum Tracker by name, suggested from the sheets, with what the sheets know. */
 export const trackerCommand = withHelp(
   new SlashCommandBuilder()
@@ -226,7 +215,6 @@ function leadCommand(sheets: Sheets): CommandBuilder {
 const NEEDS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   iam: [["name"]],
   player: [["name"]],
-  whois: [["name", "uid"]],
   tracker: [["name"]],
   alliance: [["search"]],
   whisper: [WHISPER_OPTIONS],
@@ -264,7 +252,7 @@ export function buildCommands(sheets: Sheets): RESTPostAPIChatInputApplicationCo
   const list: CommandBuilder[] = [iamCommand, whisperCommand, overlayCommand];
   if (sheets.members) list.push(farmsCommand);
   if (sheets.stats) list.push(playerCommand);
-  if (sheets.members) list.push(trackerCommand, whoisCommand, allianceCommand);
+  if (sheets.members) list.push(trackerCommand, allianceCommand);
   if (sheets.coachman) list.push(rotationCommand);
   const faq = faqCommand(sheets);
   if (faq) list.push(faq);

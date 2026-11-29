@@ -3,7 +3,6 @@ import {
   allianceEmbed,
   ambiguousText,
   matchOptions,
-  playerArgs,
   playerEmbed,
   playerNotFoundText,
   plain,
@@ -65,22 +64,6 @@ describe("reading the sheet's answers", () => {
     expect(readAllianceAnswer({ kind: "found", alliance })?.kind).toBe("found");
     expect(readAllianceAnswer({ kind: "not-found", kingdom: "330" })).toEqual({ kind: "not-found", kingdom: "330" });
     expect(readAllianceAnswer({ kind: "found" })).toBeUndefined();
-  });
-});
-
-describe("playerArgs", () => {
-  it("prefers the uid, keeps only its digits", () => {
-    expect(playerArgs({ uid: " 123 456 ", name: "Sam" })).toEqual({ uid: "123456" });
-  });
-
-  it("takes a name, with the Kingdom when given", () => {
-    expect(playerArgs({ name: " Sam " })).toEqual({ name: "Sam" });
-    expect(playerArgs({ name: "Sam", kingdom: 101 })).toEqual({ name: "Sam", kingdom: "101" });
-  });
-
-  it("gives nothing without a usable uid or name", () => {
-    expect(playerArgs({ uid: "abc", name: "  " })).toBeUndefined();
-    expect(playerArgs({ kingdom: 101 })).toBeUndefined();
   });
 });
 

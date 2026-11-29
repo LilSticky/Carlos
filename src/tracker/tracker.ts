@@ -90,22 +90,6 @@ export function readAllianceAnswer(raw: unknown): AllianceAnswer | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
-/** What /whois asks: a uid, or a complete name, optionally in one Kingdom. */
-export interface PlayerQuery {
-  readonly uid?: string | undefined;
-  readonly name?: string | undefined;
-  readonly kingdom?: number | undefined;
-}
-
-/** The arguments for `trackerPlayer`: the uid wins over a name. Undefined when neither is usable. */
-export function playerArgs(q: PlayerQuery): Record<string, string> | undefined {
-  const uid = (q.uid ?? "").replace(/\D/g, "");
-  if (uid) return { uid };
-  const name = (q.name ?? "").trim();
-  if (!name) return undefined;
-  return q.kingdom ? { name, kingdom: String(q.kingdom) } : { name };
-}
-
 /** Discord's own markdown in a name shows as typed. */
 export function plain(s: string): string {
   return s.replace(/([\\*_~`|>[\]()])/g, "\\$1");

@@ -37,8 +37,7 @@ with everything else.
 | `/me` | Your own card: this week's AD scores, donations, when you drive or guard | Coachman `search` for your linked name |
 | `/player name` | A player's combat card: squads, strength, intel from reports (members and other alliances) | Statistics `card`, `people` for autocomplete |
 | `/tracker name [kingdom]` | A player from the Last Asylum Tracker with what our sheets know: location, Might, alliance and rank, plus squads and report intel when the sheets have them. Names are suggested from the sheets and resolved to the uid; any other complete name goes to the tracker. **Update** under the card asks the tracker again; the footer and a link button say to press Update Map on `lastasylumtracker.com/map?kid=<Kingdom>` first | Members `trackerPlayer` (uid, `fresh` on Update), Statistics `people` (with uid) and `card` |
-| `/whois name\|uid [kingdom]` | Any player of the game from the Last Asylum Tracker: Might, alliance and rank, location; a pick list when several share the name | Members `trackerPlayer` |
-| `/alliance search [kingdom]` | An alliance by tag or full name (our Kingdom by default) with its members by rank; a menu shows a member's card privately | Members `trackerAlliance` |
+| `/alliance search [kingdom]` | An alliance by tag or full name (our Kingdom by default) with its members by rank; a menu shows a member's /tracker card privately | Members `trackerAlliance` |
 | `/rotation` | This week's coachman schedule, for everyone in the channel; while it is a draft, only that it is still being planned. Not `/schedule`: Discord's own command of that name hides an app's. | Coachman `schedule` |
 | `/faq topic` | A reference text to read, only to the asker: the driver guide or the house rules | Coachman `guide`, `rules` |
 | `/help [command]` | These commands in plain words; officers also see the `/lead` part. With a command: how it works, with examples (the same as that command's `help: True`) | none |
