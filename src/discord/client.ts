@@ -16,7 +16,8 @@ import {
   type Message,
   type StringSelectMenuInteraction,
 } from "discord.js";
-import { cardEmbeds, readCard, sideLabel, type CardAnswer } from "../cards/card.js";
+import { sideLabel, type CardAnswer } from "../cards/card.js";
+import { CARD_MENU, cardMessage, fetchCard as fetchPlayerCard, isPlayerCardComponent, playerCardComponent, type PlayerCardDeps } from "./player-card.js";
 import { suggestPeople, type PeopleList } from "../cards/people.js";
 import { scheduleEmbed } from "../cards/schedule.js";
 import { readStats, statsEmbeds } from "../cards/stats.js";
@@ -115,7 +116,9 @@ export async function connect(w: Wiring): Promise<Client> {
   client.on(Events.InteractionCreate, (interaction) => {
     if (interaction.guildId !== w.config.guildId) return;
     if (interaction.isAutocomplete()) void autocomplete(interaction, w);
-    else if (interaction.isStringSelectMenu() && interaction.customId === CARD_MENU) {
+    else if ((interaction.isButton() || interaction.isStringSelectMenu()) && isPlayerCardComponent(interaction.customId)) {
+      void playerCardComponent(interaction, cardDeps(w)).catch((e: unknown) => w.log(`Player card failed: ${String(e)}`));
+    } else if (interaction.isStringSelectMenu() && interaction.customId === CARD_MENU) {
       void pickCard(interaction, w).catch((e: unknown) => w.log(`Card menu failed: ${String(e)}`));
     } else if (interaction.isStringSelectMenu() && interaction.customId === ALLIANCE_ROSTER) {
       void pickRosterMember(interaction, w).catch((e: unknown) => w.log(`Alliance menu failed: ${String(e)}`));
@@ -412,37 +415,13 @@ async function retrace(interaction: ButtonInteraction, w: Wiring): Promise<void>
   });
 }
 
-const CARD_MENU = "card";
+/** What the card's buttons need from the wiring. */
+function cardDeps(w: Wiring): PlayerCardDeps {
+  return { callSheet: w.callSheet, isOfficer: w.isOfficer, memberOf: (id) => w.iam.links.memberOf(id), log: w.log };
+}
 
 /** Asks Alliance Statistics for a card; the error text when it cannot. */
-async function fetchCard(query: string, w: Wiring): Promise<CardAnswer | string> {
-  try {
-    const card = readCard(await w.callSheet("stats", "card", { query }));
-    if (card) return card;
-    w.log("/player: Alliance Statistics sent a card Carlos cannot read.");
-    return "The sheet sent an answer Carlos cannot read.";
-  } catch (e) {
-    if (e instanceof SheetError && e.setup) w.log(`/player: ${e.message}`);
-    return e instanceof SheetError ? e.message : "Something went wrong. Please try again.";
-  }
-}
-
-/** The card's embeds, and a menu to switch to the other matches (only on the asker's own copy). */
-function cardMessage(card: CardAnswer, withMenu: boolean): { embeds: APIEmbed[]; components: ActionRowBuilder<StringSelectMenuBuilder>[] } {
-  const others = card.matches.filter((m) => m.name !== card.player?.name).slice(0, 25);
-  const components =
-    withMenu && others.length
-      ? [
-          new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-            new StringSelectMenuBuilder()
-              .setCustomId(CARD_MENU)
-              .setPlaceholder(`${others.length} more found: show another`)
-              .addOptions(others.map((m) => ({ label: m.name.slice(0, 100), value: m.name.slice(0, 100), description: sideLabel(m).slice(0, 100) }))),
-          ),
-        ]
-      : [];
-  return { embeds: cardEmbeds(card), components };
-}
+const fetchCard = (query: string, w: Wiring) => fetchPlayerCard(query, cardDeps(w));
 
 /** /player: the combat card of a member or of a player seen in reports, for everyone in the channel. */
 async function player(interaction: ChatInputCommandInteraction, w: Wiring): Promise<void> {
@@ -456,7 +435,7 @@ async function player(interaction: ChatInputCommandInteraction, w: Wiring): Prom
     await fail(interaction, `No player found for **${query}**: not on the member list and not seen in any report.`);
     return;
   }
-  await interaction.editReply({ ...cardMessage(card, true), allowedMentions: NO_PINGS });
+  await interaction.editReply({ ...cardMessage(card, "overview", true), allowedMentions: NO_PINGS });
 }
 
 /**
@@ -474,7 +453,7 @@ async function pickCard(interaction: StringSelectMenuInteraction, w: Wiring): Pr
     else await interaction.editReply(content);
     return;
   }
-  await interaction.editReply({ ...cardMessage(card, true), allowedMentions: NO_PINGS });
+  await interaction.editReply({ ...cardMessage(card, "overview", true), allowedMentions: NO_PINGS });
 }
 
 /** The member menu under an /alliance card (the id it had when /whois existed, so older cards still work). */

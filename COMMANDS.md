@@ -13,8 +13,9 @@ with everything else.
   roles decide only who sees the command.
 - **Member commands answer in the channel for everyone** when they only show alliance texts, cards or the farm
   list. Only `/iam`, `/whisper`, `/overlay`, `/me` and `/lead` answer privately. Errors and refusals are always private: a
-  failed public command leaves nothing in the channel. When someone else picks from the menu under a `/player`
-  card, they get that card privately and the shared one stays as it is.
+  failed public command leaves nothing in the channel. When someone else picks from the menu or presses a page button under a
+  `/player` card, they get that card or page privately and the shared one stays as it is. *Change squads* opens a
+  private editor, only for the player (linked with `/iam`) and R4/R5.
 - **Every command explains itself.** Each command and `/lead` subcommand has an optional `help` option: with
   `help: True` Carlos shows, only to the asker, what the command is for and examples of how to use it. Discord marks
   no option as required, so that `help` works on its own; a command run without what it needs (`/iam` without a
@@ -35,7 +36,7 @@ with everything else.
 | `/overlay [off]` | Your personal connect code for the overlay app (a button over the game that sends a screenshot), or turns it off | Members `overlayKey`, `overlayRevoke` |
 | `/farms` | Untagged players with lots of resources; pick one to attack (cooldown), Gone? Retrace finds where it went | Members `farms`, `hit`, `retrace` |
 | `/me` | Your own card: this week's AD scores, donations, when you drive or guard | Coachman `search` for your linked name |
-| `/player name` | A player's combat card: squads, strength, intel from reports (members and other alliances) | Statistics `card`, `people` for autocomplete |
+| `/player name` | A player's combat card: the overview, with buttons for Squads, Event Lineups, Gear, Tech and Raven (members and other alliances). Under Squads, *Change squads*: move a squad up or swap a hero (the player or R4/R5), saved in the sheet | Statistics `card`, `people` for autocomplete; Members `squadFix` |
 | `/tracker name [kingdom]` | A player from the Last Asylum Tracker with what our sheets know: location, Might, alliance and rank, plus squads and report intel when the sheets have them. Names are suggested from the sheets and resolved to the uid; any other complete name goes to the tracker. **Update** under the card asks the tracker again; the footer and a link button say to press Update Map on `lastasylumtracker.com/map?kid=<Kingdom>` first | Members `trackerPlayer` (uid, `fresh` on Update), Statistics `people` (with uid) and `card` |
 | `/alliance search [kingdom]` | An alliance by tag or full name (our Kingdom by default) with its members by rank; a menu shows a member's /tracker card privately | Members `trackerAlliance` |
 | `/rotation` | This week's coachman schedule, for everyone in the channel; while it is a draft, only that it is still being planned. Not `/schedule`: Discord's own command of that name hides an app's. | Coachman `schedule` |

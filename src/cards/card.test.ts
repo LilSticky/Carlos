@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardEmbeds, COLORS, embedText, epigraphText, factionBonusText, gearText, readCard } from "./card.js";
+import { cardEmbeds, cardPage, COLORS, embedText, epigraphText, factionBonusText, gearText, pageAvailable, readCard, usualSquads } from "./card.js";
 
 const heroes = [
   { hero: "Hero A", level: 140, stars: 8, gear: "20/40/20/30", gearQuality: "orange/orange/orange/orange", skills: "12/20/14/15", faction: "Warrior" },
@@ -32,38 +32,32 @@ describe("readCard", () => {
   });
 });
 
-describe("cardEmbeds", () => {
-  const [profile, squad] = cardEmbeds(readCard(memberAnswer)!);
+describe("card pages", () => {
+  const card = readCard(memberAnswer)!;
+  const [profile] = cardPage(card, "overview");
+  const f = Object.fromEntries((profile?.fields ?? []).map((x) => [x.name, x.value]));
 
-  it("heads the card with name, side, rank, level and faction", () => {
+  it("heads the overview with name, side, rank, level and faction", () => {
     expect(profile?.title).toBe("Alpha");
     expect(profile?.author?.name).toBe("[REB] · Kingdom #330");
     expect(profile?.description).toBe("R4 · Level 28 · Warrior");
     expect(profile?.color).toBe(COLORS.bledOut);
   });
 
-  it("shows Might, readiness and report values as fields", () => {
-    const f = Object.fromEntries((profile?.fields ?? []).map((x) => [x.name, x.value]));
-    expect(f["Might"]).toBe("83.8M");
-    expect(f["Place in the alliance"]).toBe("#8 of 100");
-    expect(f["Combat readiness"]).toBe("**36**/100 · bled out");
-    expect(f["Last battle"]).toBe("2026-11-21: lost 20.9M, 71% back");
-    expect(f["Raven"]).toBe("Lv.125 5★ · skill Lv.125 4★");
-    expect(f["Epigraphs"]).toBe("3× orange 3, purple 4");
+  it("stacks tracker values, readiness and report values in blocks, no grid", () => {
+    expect(profile?.fields?.some((x) => x.inline)).toBe(false);
+    expect(f["Might"]).toBe("**83.8M** · #8 of 100 in the alliance");
+    expect(f["Combat readiness"]).toBe(
+      "**36**/100 · bled out\nMight peak since the battle 89.8M · last battle 2026-11-21: lost 20.9M, 71% back\n-# bled out: Might 7% below its peak",
+    );
+    expect(f["From reports"]).toBe("Best battle power **19.6M** · Lineup 15.1M\nCurio 570K · Soldier 4.4M · Hall of Honor 63.6K");
     expect(f["Also found"]).toBe("Alphonse ([ONE] · Kingdom #329)");
-    expect(f["Last seen at"]).toBeUndefined(); // never where our own members sit
+    expect(f["From reports"]).not.toContain("Last seen at"); // never where our own members sit
   });
 
-  it("leaves out what is not known", () => {
-    const f = (profile?.fields ?? []).map((x) => x.name);
-    expect(f).not.toContain("Arena");
-    expect(f).not.toContain("Might, 30 days");
-  });
-
-  it("gives each squad a hero table with gear and skills", () => {
-    expect(squad?.title).toBe("Squad 1 · 19.6M battle power");
-    expect(squad?.description).toContain("Hero B 140 10 60+ 30 40 40 18 30 30 30");
-    expect(squad?.footer?.text).toBe("Seen 2026-11-24 · Defeat");
+  it("keeps Raven and Tech for their own pages", () => {
+    expect(Object.keys(f)).not.toContain("Raven");
+    expect(JSON.stringify(profile)).not.toContain("Epigraph");
   });
 
   it("shows a player of another alliance in their colour, with where they were seen", () => {
@@ -71,17 +65,18 @@ describe("cardEmbeds", () => {
       matches: [],
       player: { name: "Zed", member: false, kingdom: "329", alliance: "ONE", intel: { reports: 1, location: "X:128 Y:128", bestPower: 15700000 } },
     })!;
-    const [p] = cardEmbeds(other);
+    const [p] = cardPage(other, "overview");
     expect(p?.color).toBe(COLORS.theirs);
-    expect(p?.fields?.find((x) => x.name === "Last seen at")?.value).toBe("X:128 Y:128");
+    expect(p?.fields?.find((x) => x.name === "From reports")?.value).toContain("Last seen at X:128 Y:128");
   });
 
-  it("says so when nothing is known", () => {
-    const [p] = cardEmbeds(readCard({ matches: [], player: { name: "New", member: true, kingdom: "330", alliance: "REB" } })!);
-    expect(p?.description).toContain("Nothing known yet");
+  it("says so when nothing is known, and greys out the empty pages", () => {
+    const empty = readCard({ matches: [], player: { name: "New", member: true, kingdom: "330", alliance: "REB" } })!;
+    expect(cardPage(empty, "overview")[0]?.description).toContain("Nothing known yet");
+    for (const page of ["squads", "lineups", "gear", "tech", "raven"] as const) expect(pageAvailable(empty.player!, page)).toBe(false);
   });
 
-  it("lists the usual squads, their recent upgrades and older variations", () => {
+  it("lists the usual squads stacked with their upgrades, without older variations or dates", () => {
     const withRoster = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[] } } };
     withRoster.player.intel.roster = [
       { group: "Usual squads", setup: "Squad 1", heroes: "Hero A 140 8*, Hero B 140 10*", bonus: "20%", power: 19600000, powerFrom: "Battle power", seen: "2026-11-24" },
@@ -89,24 +84,33 @@ describe("cardEmbeds", () => {
       { group: "Recent upgrades", setup: "Squad 1", heroes: "Hero A 140 8*", power: 19600000, seen: "2026-11-24", note: "Hero B replaced Hero C: 17.1M -> 19.6M" },
       { group: "Older variations", setup: "Squad 1, earlier 1", heroes: "Hero C 130", power: 17100000, powerFrom: "Battle power", seen: "2026-11-10", note: "Hero C instead of Hero B" },
     ];
-    const embeds = cardEmbeds(readCard(withRoster)!);
-    const roster = embeds.find((e) => e.title === "Squads");
-    const fields = roster?.fields ?? [];
-    const f = Object.fromEntries(fields.map((x) => [x.name, x.value]));
-    // a grid of two squads side by side, then the shoutouts across, then what each squad had before
-    expect(fields.slice(0, 2).every((x) => x.inline)).toBe(true);
-    expect(f["Squad 1 · 19.6M"]).toBe("Hero A · Lv 140 · 8★\nHero B · Lv 140 · 10★\n-# 20% bonus · seen 24.11.");
-    expect(f["Squad 2 · 8.6M Might"]).toBe("Hero F · Lv 120\n-# seen 20.11.");
-    expect(f["Recent upgrades"]).toBe("↑ **Squad 1** · Hero B replaced Hero C: 17.1M → 19.6M · 24.11.");
-    expect(fields.find((x) => x.name === "Recent upgrades")?.inline).toBe(false);
-    expect(f["Squad 1 before"]).toBe("**17.1M** Hero C instead of Hero B\n-# last seen 10.11.");
-    expect(embeds[1]).toBe(roster); // right after the profile
+    const c = readCard(withRoster)!;
+    const [squads] = cardPage(c, "squads");
+    expect(squads?.title).toBe("Alpha · Squads");
+    expect(squads?.fields?.map((x) => [x.name, x.value])).toEqual([
+      ["Squad 1 · 19.6M · 20% bonus", "Hero A · Lv 140 · 8★\nHero B · Lv 140 · 10★"],
+      ["Squad 2 · 8.6M Might", "Hero F · Lv 120"],
+      ["Recent upgrades", "↑ **Squad 1** · Hero B replaced Hero C: 17.1M → 19.6M · 24.11."],
+    ]);
+    expect(usualSquads(c.player!)).toEqual([["Hero A", "Hero B"], ["Hero F"]]);
   });
 
-  it("shows the top setups apart in a grid, one lineup per purpose", () => {
+  it("says when the player set the squads themselves", () => {
+    const set = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[] } } };
+    set.player.intel.roster = [{ group: "Usual squads", setup: "Squad 1", heroes: "Hero A 140", note: "Set by Alpha (2026-11-29)" }];
+    expect(cardPage(readCard(set)!, "squads")[0]?.description).toContain("As Alpha set them");
+  });
+
+  it("falls back to the squad screenshot when no report showed the squads", () => {
+    const shot = readCard({ matches: [], player: { name: "S", member: true, screenshot: { date: "2026-11-20", squads: [{ squad: "1", might: 9000000, heroes: [{ hero: "Hero Q", level: 90, stars: 4 }] }] } } })!;
+    expect(cardPage(shot, "squads")[0]?.fields?.[0]).toEqual({ name: "Squad 1 · 9M Might", value: "Hero Q · Lv 90 · 4★" });
+  });
+
+  it("shows one lineup per purpose, the same heroes for several purposes once", () => {
     const withSetups = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { setups: unknown[] } } };
     withSetups.player.intel.setups = [
       ...[1, 2, 3, 4].map((i) => ({ group: "Against players", setup: `Pure Warrior ${i}`, heroes: "Hero A 140 8*, Hero B 120", power: 10000000 * i, powerFrom: "Battle power" })),
+      { group: "Canyon Conquest", setup: "Strongest 1", heroes: "Hero A 140 8*, Hero B 120", power: 30000000, powerFrom: "Squad Might" },
       { group: "Bait squad", setup: "Fewest losses 1", heroes: "Hero Z 50", losses: 0, note: "In a lost fight against players" },
       { group: "Bait squad", setup: "Fewest losses 2", heroes: "Hero Y 60", losses: 40, note: "In the Cheese Trap" },
       { group: "Demon King", setup: "vs Warrior form 1", heroes: "Hero K 150", damage: 1577535551 },
@@ -117,16 +121,12 @@ describe("cardEmbeds", () => {
       { group: "Undead Siege", setup: "2026-11-21 squad 1", heroes: "Hero N 90", power: 5000000, powerFrom: "Battle power" },
       { group: "Other events", setup: "Elixir Scramble 1", damage: 2500000, note: "Most damage" },
     ];
-    const embeds = cardEmbeds(readCard(withSetups)!);
-    const top = embeds.find((e) => e.title === "Top setups");
-    const cells = (top?.fields ?? []).filter((x) => x.name !== "​").map((x) => [x.name, x.value]);
-    expect(top?.fields?.every((x) => x.inline)).toBe(true);
-    expect(cells).toEqual([
-      // the strongest of the lineups ranked by power
-      ["Against players", "**40M** Pure Warrior\nHero A · Lv 140 · 8★\nHero B · Lv 120"],
-      // the fewest soldiers lost, wherever it was
+    const [page] = cardPage(readCard(withSetups)!, "lineups");
+    expect(page?.fields?.some((x) => x.inline)).toBe(false);
+    expect(page?.fields?.map((x) => [x.name, x.value])).toEqual([
+      // the same heroes did best against players and in Canyon Conquest: one entry for both
+      ["Against players · Canyon Conquest", "Against players: **40M** Pure Warrior\nCanyon Conquest: **30M Might** Strongest\nHero A · Lv 140 · 8★\nHero B · Lv 120"],
       ["Bait squad", "**0 lost** in a lost fight against players\nHero Z · Lv 50"],
-      // one per form; the forms where the same heroes did best share a cell
       ["Demon King", "**1.6B damage** vs Warrior form\n**1.9B damage** vs Ranger form\nHero K · Lv 150"],
       ["Demon King", "**1.2B damage** vs Warlock form\n-# heroes not seen"],
       ["Cheese Trap", "**3.1M damage**\nHero M · Lv 90"],
@@ -135,29 +135,73 @@ describe("cardEmbeds", () => {
     ]);
   });
 
-  it("keeps a full card with squads and setups within Discord's limits", () => {
-    const full = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[]; setups: unknown[] } } };
-    const heroes = "Hero Alpha 140 8*, Hero Bravo 140 10*, Hero Charlie 135 7*, Hero Delta 130 6*, Hero Echo 128 5*";
-    full.player.intel.roster = [
-      ...[1, 2, 3, 4].map((i) => ({ group: "Usual squads", setup: `Squad ${i}`, heroes, bonus: "20%", power: 19600000, powerFrom: "Battle power", seen: "2026-11-24" })),
-      ...[1, 2, 3].map((i) => ({ group: "Recent upgrades", setup: `Squad ${i}`, heroes, power: 19600000, seen: "2026-11-24", note: "Hero Bravo replaced Hero Foxtrot: 17.1M -> 19.6M" })),
-      ...[1, 2, 3, 4].flatMap((i) => [1, 2, 3].map((j) => ({ group: "Older variations", setup: `Squad ${i}, earlier ${j}`, heroes, power: 17100000, powerFrom: "Battle power", seen: "2026-11-10", note: "Hero Foxtrot instead of Hero Bravo" }))),
+  it("shows each hero's gear per squad, with colour and stars", () => {
+    const g = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[]; heroes: unknown[] } } };
+    g.player.intel.roster = [{ group: "Usual squads", setup: "Squad 1", heroes: "Hero B 140 10*" }];
+    g.player.intel.heroes = [
+      { hero: "Hero B", level: 140, gear: "60/30/40/40", gearQuality: "red/orange/purple/grey", gearStars: "3/0/1/0", seen: "2026-11-24" },
+      { hero: "Hero X", level: 90, gear: "10/10/10/10", gearQuality: "blue/blue/blue/blue" },
     ];
-    full.player.intel.setups = ["Against players", "Canyon Conquest", "Calculated", "Demon King", "Cheese Trap", "Undead Siege", "Other events"].flatMap((g) =>
-      [1, 2, 3, 4].map((i) => ({ group: g, setup: `Setup ${i}`, heroes, power: 10000000 * i, powerFrom: "Battle power" })),
-    );
-    const embeds = cardEmbeds(readCard(full)!);
-    expect(embeds.map((e) => e.title)).toEqual(expect.arrayContaining(["Squads", "Top setups"]));
-    expect(embeds.reduce((a, e) => a + embedText(e), 0)).toBeLessThan(6000);
-    for (const e of embeds) expect((e.fields ?? []).length).toBeLessThanOrEqual(25);
+    const [page] = cardPage(readCard(g)!, "gear");
+    expect(page?.fields?.map((x) => [x.name, x.value])).toEqual([
+      ["Squad 1", "**Hero B** · Lv 140\nSword 60 red 3★ · Armor 30 orange · Gloves 40 purple 1★ · Boots 40"],
+      ["Other heroes", "**Hero X** · Lv 90\nSword 10 blue · Armor 10 blue · Gloves 10 blue · Boots 10 blue"],
+    ]);
+    expect(page?.footer?.text).toBe("Latest report with gear: 2026-11-24");
   });
 
-  it("stays within Discord's 6000 characters", () => {
-    const big = structuredClone(memberAnswer);
-    big.player.intel.squads = [1, 2, 3, 4].map((n) => ({ ...memberAnswer.player.intel.squads[0]!, n }));
-    const all = cardEmbeds(readCard(big)!);
-    expect(all.length).toBeLessThanOrEqual(10);
-    expect(all.reduce((a, e) => a + embedText(e), 0)).toBeLessThan(6000);
+  it("sorts the research trees into completed, strong points and room to improve", () => {
+    const t = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { techTrees: unknown[] } } };
+    t.player.intel.techTrees = [
+      { tree: "Squad 1", percent: 100, seen: "2026-11-20" },
+      { tree: "Hero", percent: 41, seen: "2026-11-20" },
+      { tree: "Soldier", percent: 82, seen: "2026-11-22" },
+      { tree: "Offensive Tactics", percent: 0, seen: "2026-11-22" },
+    ];
+    const [page] = cardPage(readCard(t)!, "tech");
+    expect(page?.description).toBe("Tech power **3.1M**");
+    expect(page?.fields?.map((x) => [x.name, x.value])).toEqual([
+      ["Completed", "Squad 1"],
+      ["Strong points", "Soldier 82%"],
+      ["Room to improve", "Offensive Tactics 0% · Hero 41%"],
+    ]);
+    expect(page?.footer?.text).toBe("Tech window of 2026-11-22");
+  });
+
+  it("shows the Raven with skill, epigraphs, gear and its boost to every hero", () => {
+    const r = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { ravenInfo: unknown } } };
+    r.player.intel.ravenInfo = { power: 6900000, level: 125, stars: 5, skillLevel: 125, skillStars: 4, evolve: 100, epigraphStar: 1, epigraphs: "orange 3/orange 3/purple 4", gear: "7/7/7/7/6/6/6/6", heroAtk: 13143, heroDef: 13103, heroHp: 1787041, seen: "2026-11-24" };
+    const [page] = cardPage(readCard(r)!, "raven");
+    expect(page?.fields?.map((x) => [x.name, x.value])).toEqual([
+      ["Raven", "Power **6.9M** · Lv 125 5★ · skill Lv 125 4★\nEvolve level 100 · Epigraph star 1"],
+      ["Epigraphs", "2× orange 3, purple 4"],
+      ["Raven gear", "Lv 7 · 7 · 7 · 7\nLv 6 · 6 · 6 · 6"],
+      ["Boost to every hero", "ATK 13.1K · DEF 13.1K · HP 1.8M"],
+    ]);
+  });
+
+  it("keeps every page within Discord's limits", () => {
+    const full = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[]; setups: unknown[]; heroes: unknown[] } } };
+    const heroes = "Hero Alpha 140 8*, Hero Bravo 140 10*, Hero Charlie 135 7*, Hero Delta 130 6*, Hero Echo 128 5*";
+    full.player.intel.roster = [
+      ...[1, 2, 3, 4].map((i) => ({ group: "Usual squads", setup: `Squad ${i}`, heroes, bonus: "20%", power: 19600000, powerFrom: "Battle power" })),
+      ...[1, 2, 3].map((i) => ({ group: "Recent upgrades", setup: `Squad ${i}`, heroes, seen: "2026-11-24", note: "Hero Bravo replaced Hero Foxtrot: 17.1M -> 19.6M" })),
+    ];
+    full.player.intel.setups = ["Against players", "Bait squad", "Canyon Conquest", "Calculated", "Demon King", "Cheese Trap", "Other events"].flatMap((g) =>
+      [1, 2, 3].map((i) => ({ group: g, setup: `Setup ${i}`, heroes: `${heroes} ${g}`, power: 10000000 * i, powerFrom: "Battle power" })),
+    );
+    full.player.intel.heroes = Array.from({ length: 30 }, (_, i) => ({ hero: `Hero Number ${i}`, level: 140, gear: "60/60/60/60", gearQuality: "red/red/red/red", gearStars: "5/5/5/5" }));
+    const c = readCard(full)!;
+    for (const page of ["overview", "squads", "lineups", "gear", "tech", "raven"] as const) {
+      for (const e of cardPage(c, page)) {
+        expect(embedText(e)).toBeLessThan(6000);
+        expect((e.fields ?? []).length).toBeLessThanOrEqual(25);
+      }
+    }
+  });
+
+  it("gives /tracker the overview with the squads", () => {
+    expect(cardEmbeds(card).map((e) => e.title)).toEqual(["Alpha"]);
   });
 });
 
