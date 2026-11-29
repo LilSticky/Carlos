@@ -122,18 +122,27 @@ export async function playerCardComponent(interaction: ButtonInteraction | Strin
     return;
   }
   const squads = usualSquads(card.player);
+  const value = interaction.isStringSelectMenu() ? (interaction.values[0] ?? "") : "";
   if (id.kind === "back") {
-    await interaction.editReply(editorMessage(card));
-  } else if (id.kind === "pick" && interaction.isStringSelectMenu()) {
-    await interaction.editReply(pickMessage(card, interaction.values[0] ?? ""));
+    await interaction.editReply(editorMessage(card, {}, "Nothing changed."));
+  } else if (id.kind === "pick") {
+    await interaction.editReply(editorMessage(card, { slot: value }));
+  } else if (id.kind === "put") {
+    await interaction.editReply(editorMessage(card, { slot: id.arg, hero: value }));
   } else if (id.kind === "up") {
     const n = Number(id.arg);
     await save(interaction, card, moveUp(squads, n), `Saved: Squad ${n} is now Squad ${n - 1}.`, d);
-  } else if (id.kind === "put" && interaction.isStringSelectMenu()) {
-    const [s, pos] = id.arg.split(".").map(Number) as [number, number];
-    const hero = interaction.values[0] ?? "";
-    const was = squads[s - 1]?.[pos] ?? "?";
-    await save(interaction, card, putHero(squads, s, pos, hero), `Saved: ${hero} is in Squad ${s} instead of ${was}.`, d);
+  } else if (id.kind === "swap") {
+    const [slot = "", hero = ""] = id.arg.split("|");
+    const [s, pos] = slot.split(".").map(Number) as [number, number];
+    const was = squads[s - 1]?.[pos];
+    if (!was || !hero) {
+      await interaction.editReply(editorMessage(card, {}, "That hero is no longer in the squad. Pick again."));
+      return;
+    }
+    const other = squadOfHero(squads, hero);
+    const done = other ? `Saved: ${hero} and ${was} swapped places (Squad ${s} and Squad ${other}).` : `Saved: ${hero} is in Squad ${s} instead of ${was}.`;
+    await save(interaction, card, putHero(squads, s, pos, hero), done, d);
   }
 }
 
@@ -180,13 +189,26 @@ async function openEditor(interaction: ButtonInteraction | StringSelectMenuInter
     await interaction.editReply(notYours(card.player));
     return;
   }
-  await interaction.editReply(editorMessage(card));
+  await interaction.editReply(editorMessage(card, {}));
 }
 
-/** The squads with a button per squad to move it up, and a menu of their heroes to swap one. */
-function editorMessage(card: CardAnswer, content?: string): { content: string; embeds: APIEmbed[]; components: Row[] } {
+/** What the editor has picked so far: the slot to take a hero out of ("<squad>.<pos>") and the hero to put in. */
+interface Picked {
+  readonly slot?: string;
+  readonly hero?: string;
+}
+
+/**
+ * The editor: a button per squad to move it up; then two menus side by side in time, "Take out" (the squads'
+ * heroes) and "Put in" (the player's other heroes), each keeping what was picked; Swap saves, Cancel forgets
+ * the picks. Nothing is saved before Swap or a ↑ button.
+ */
+export function editorMessage(card: CardAnswer, picked: Picked, content?: string): { content: string; embeds: APIEmbed[]; components: Row[] } {
   const p = card.player!;
   const squads = usualSquads(p);
+  const [s, pos] = (picked.slot ?? "").split(".").map(Number) as [number, number];
+  const out = picked.slot ? squads[s - 1]?.[pos] : undefined;
+  const hero = out ? picked.hero : undefined;
   const components: Row[] = [];
   if (squads.length > 1) {
     components.push(
@@ -197,68 +219,65 @@ function editorMessage(card: CardAnswer, content?: string): { content: string; e
       ),
     );
   }
-  const options = squads.flatMap((s, i) => s.map((h, j) => ({ label: `Squad ${i + 1} · ${h}`.slice(0, 100), value: `${i + 1}.${j}` }))).slice(0, 25);
-  if (options.length) {
+  const takeOut = squads
+    .flatMap((q, i) => q.map((h, j) => ({ label: `Squad ${i + 1} · ${h}`.slice(0, 100), value: `${i + 1}.${j}`, default: out !== undefined && `${i + 1}.${j}` === picked.slot })))
+    .slice(0, 25);
+  if (takeOut.length) {
     components.push(
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-        new StringSelectMenuBuilder().setCustomId(cardId("pick", p.name)).setPlaceholder("Swap a hero").addOptions(options),
+        new StringSelectMenuBuilder().setCustomId(cardId("pick", p.name)).setPlaceholder("1. Take out: pick a hero of a squad").addOptions(takeOut),
       ),
     );
   }
-  return {
-    content: content ?? "Move a squad up, or pick a hero to swap for another. A change is saved at once and holds until a newer report shows that squad changed.",
-    embeds: cardPage(card, "squads"),
-    components,
-  };
-}
-
-/** After a hero is picked: the menu of the heroes that can go in instead, those in no squad first. */
-function pickMessage(card: CardAnswer, slot: string): { content: string; embeds: APIEmbed[]; components: Row[] } {
-  const p = card.player!;
-  const squads = usualSquads(p);
-  const [s, pos] = slot.split(".").map(Number) as [number, number];
-  const out = squads[s - 1]?.[pos];
-  if (!out) return editorMessage(card, "That hero is no longer in the squad. Pick again.");
   const where = (h: string) => squadOfHero(squads, h);
-  const pool = heroPool(p).filter((h) => h.hero.toLowerCase() !== out.toLowerCase());
-  const options = [...pool.filter((h) => !where(h.hero)), ...pool.filter((h) => where(h.hero))].slice(0, 25).map((h) => ({
+  const pool = out ? heroPool(p).filter((h) => h.hero.toLowerCase() !== out.toLowerCase()) : [];
+  const putIn = [...pool.filter((h) => !where(h.hero)), ...pool.filter((h) => where(h.hero))].slice(0, 25).map((h) => ({
     label: h.hero.slice(0, 100),
     value: h.hero.slice(0, 100),
+    default: hero !== undefined && h.hero === hero,
     description: [where(h.hero) ? `In Squad ${where(h.hero)}: swaps places with ${out}` : "In no squad", h.level !== undefined ? `Lv ${h.level}` : ""]
       .filter(Boolean)
       .join(" · ")
       .slice(0, 100),
   }));
-  const components: Row[] = [];
-  if (options.length) {
-    components.push(
-      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-        new StringSelectMenuBuilder().setCustomId(cardId("put", p.name, slot)).setPlaceholder(`In for ${out}`.slice(0, 150)).addOptions(options),
-      ),
-    );
-  }
   components.push(
-    new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(cardId("back", p.name)).setLabel("Back").setStyle(ButtonStyle.Secondary)),
+    new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId(cardId("put", p.name, out ? picked.slot : ""))
+        .setPlaceholder(out ? `2. Put in for ${out}`.slice(0, 150) : "2. Put in: pick the hero to take out first")
+        .setDisabled(!putIn.length)
+        .addOptions(putIn.length ? putIn : [{ label: "Pick the hero to take out first", value: "-" }]),
+    ),
+    new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(cardId("swap", p.name, out && hero ? `${picked.slot}|${hero}` : ""))
+        .setLabel("Swap")
+        .setStyle(ButtonStyle.Success)
+        .setDisabled(!(out && hero)),
+      new ButtonBuilder().setCustomId(cardId("back", p.name)).setLabel("Cancel").setStyle(ButtonStyle.Secondary),
+    ),
   );
-  return {
-    content: options.length ? `Who goes in for **${out}** (Squad ${s})?` : `No other hero of ${p.name} is known yet: send a hero roster screenshot first.`,
-    embeds: cardPage(card, "squads"),
-    components,
-  };
+  const step = out && hero
+    ? `**${out}** out, **${hero}** in (Squad ${s})${where(hero) ? `: ${out} goes to Squad ${where(hero)}` : ""}. Press **Swap** to save it, or **Cancel**.`
+    : out
+      ? `**${out}** out of Squad ${s}. Now pick who goes in.${putIn.length ? "" : ` No other hero of ${p.name} is known yet: send a hero roster screenshot first.`}`
+      : "Pick a hero to take out, then the hero to put in, then press **Swap**. Or move a squad up with its ↑ button (saved at once).";
+  return { content: content ? `${content}\n${step}` : step, embeds: cardPage(card, "squads"), components };
 }
 
-/** Stores the squads in the sheet, then shows the editor with the card as the sheet now has it. */
+/** Stores the squads in the sheet, then shows the editor with the squads as the sheet now has them. */
 async function save(interaction: ButtonInteraction | StringSelectMenuInteraction, card: CardAnswer, squads: Squads, done: string, d: PlayerCardDeps): Promise<void> {
   const p = card.player!;
   const by = d.memberOf(interaction.user.id) ?? interaction.user.username;
+  await interaction.editReply({ content: "Saving…", components: [] });
   try {
     await d.callSheet("members", "squadFix", { player: p.name, kingdom: p.kingdom ?? "", alliance: p.alliance ?? "", member: p.member, squads, by });
   } catch (e) {
-    if (e instanceof SheetError && e.setup) d.log(`Squad fix: ${e.message}`);
-    await interaction.editReply(editorMessage(card, e instanceof SheetError ? e.message : "Something went wrong. Please try again."));
+    d.log(`Squad fix for ${p.name} failed: ${String(e instanceof Error ? e.message : e)}`);
+    await interaction.editReply(editorMessage(card, {}, `Not saved: ${e instanceof SheetError ? e.message : "something went wrong. Please try again."}`));
     return;
   }
   d.log(`Squads of ${p.name} set by ${interaction.user.id}.`);
   const fresh = await fetchCard(p.name, d, true);
-  await interaction.editReply(editorMessage(typeof fresh === "string" || !fresh.player ? card : fresh, `${done} Press Squads on the card to see it there.`));
+  await interaction.editReply(editorMessage(typeof fresh === "string" || !fresh.player ? card : fresh, {}, `${done} The card shows it the next time Squads is pressed.`));
 }
