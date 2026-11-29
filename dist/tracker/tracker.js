@@ -72,16 +72,6 @@ export function readAllianceAnswer(raw) {
     const parsed = allianceAnswer.safeParse(raw);
     return parsed.success ? parsed.data : undefined;
 }
-/** The arguments for `trackerPlayer`: the uid wins over a name. Undefined when neither is usable. */
-export function playerArgs(q) {
-    const uid = (q.uid ?? "").replace(/\D/g, "");
-    if (uid)
-        return { uid };
-    const name = (q.name ?? "").trim();
-    if (!name)
-        return undefined;
-    return q.kingdom ? { name, kingdom: String(q.kingdom) } : { name };
-}
 /** Discord's own markdown in a name shows as typed. */
 export function plain(s) {
     return s.replace(/([\\*_~`|>[\]()])/g, "\\$1");

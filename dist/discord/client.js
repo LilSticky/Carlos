@@ -19,7 +19,7 @@ import { startDailyBoard } from "./daily-board.js";
 import { startQuestBoard } from "./quest-board.js";
 import { announce, HERE } from "./announce.js";
 import { siegeButton, siegeNow, startSiegeBoard } from "./siege-board.js";
-import { allianceEmbed, allianceNotFoundText, ambiguousText, matchOptions, playerArgs, playerEmbed, playerNotFoundText, readAllianceAnswer, readPlayerAnswer, rosterOptions, } from "../tracker/tracker.js";
+import { allianceEmbed, allianceNotFoundText, ambiguousText, matchOptions, playerNotFoundText, readAllianceAnswer, readPlayerAnswer, rosterOptions, } from "../tracker/tracker.js";
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
 import { syncGuide } from "./guide-forum.js";
 import { startScoresBoard } from "./scores-board.js";
@@ -67,8 +67,8 @@ export async function connect(w) {
         else if (interaction.isStringSelectMenu() && interaction.customId === CARD_MENU) {
             void pickCard(interaction, w).catch((e) => w.log(`Card menu failed: ${String(e)}`));
         }
-        else if (interaction.isStringSelectMenu() && (interaction.customId === WHOIS_PICK || interaction.customId === WHOIS_ROSTER)) {
-            void pickWhois(interaction, w).catch((e) => w.log(`Whois menu failed: ${String(e)}`));
+        else if (interaction.isStringSelectMenu() && interaction.customId === ALLIANCE_ROSTER) {
+            void pickRosterMember(interaction, w).catch((e) => w.log(`Alliance menu failed: ${String(e)}`));
         }
         else if (interaction.isStringSelectMenu() && interaction.customId === TRACKER_PICK) {
             void pickTracker(interaction, w).catch((e) => w.log(`Tracker menu failed: ${String(e)}`));
@@ -239,9 +239,6 @@ async function command(interaction, w) {
     }
     else if (name === "tracker") {
         await tracker(interaction, w);
-    }
-    else if (name === "whois") {
-        await whois(interaction, w);
     }
     else if (name === "alliance") {
         await alliance(interaction, w);
@@ -449,42 +446,11 @@ async function pickCard(interaction, w) {
     }
     await interaction.editReply({ ...cardMessage(card, true), allowedMentions: NO_PINGS });
 }
-const WHOIS_PICK = "whois:pick";
-const WHOIS_ROSTER = "whois:roster";
+/** The member menu under an /alliance card (the id it had when /whois existed, so older cards still work). */
+const ALLIANCE_ROSTER = "whois:roster";
 /** One select menu row. */
 function menuRow(id, placeholder, options) {
     return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(id).setPlaceholder(placeholder).addOptions(options));
-}
-/** A player card, or the pick list when several share the name, or the text why there is none. */
-function whoisMessage(answer, args) {
-    if (answer.kind === "found")
-        return { embeds: [playerEmbed(answer.player)], components: [] };
-    if (answer.kind === "not-found" || !answer.matches.length)
-        return playerNotFoundText(args);
-    return {
-        content: ambiguousText(args.name ?? "", answer.matches),
-        embeds: [],
-        components: [menuRow(WHOIS_PICK, "Pick the player", matchOptions(answer.matches))],
-    };
-}
-/** /whois: a player from the tracker (through Alliance Members, which holds the key), for everyone in the channel. */
-async function whois(interaction, w) {
-    const args = playerArgs({
-        uid: interaction.options.getString("uid") ?? undefined,
-        name: interaction.options.getString("name") ?? undefined,
-        kingdom: interaction.options.getInteger("kingdom") ?? undefined,
-    });
-    if (!args) {
-        await fail(interaction, "Give the player's complete name or uid.");
-        return;
-    }
-    const answer = await membersCall("trackerPlayer", args, readPlayerAnswer, w);
-    const message = typeof answer === "string" ? answer : whoisMessage(answer, args);
-    if (typeof message === "string") {
-        await fail(interaction, message);
-        return;
-    }
-    await interaction.editReply({ ...message, allowedMentions: NO_PINGS });
 }
 /** /alliance: an alliance with its roster from the tracker, and a menu to look a member up. */
 async function alliance(interaction, w) {
@@ -499,32 +465,17 @@ async function alliance(interaction, w) {
     const more = answer.alliance.roster.length > options.length ? ` (the first ${options.length})` : "";
     await interaction.editReply({
         embeds: [allianceEmbed(answer.alliance)],
-        components: options.length ? [menuRow(WHOIS_ROSTER, `Look up a member${more}`, options)] : [],
+        components: options.length ? [menuRow(ALLIANCE_ROSTER, `Look up a member${more}`, options)] : [],
         allowedMentions: NO_PINGS,
     });
 }
-/**
- * The menus of /whois and /alliance: the picked player's card. The asker of a /whois pick list gets it in place of
- * the list; a member picked under an alliance card, or a pick by someone else, comes only to the one who picked.
- */
-async function pickWhois(interaction, w) {
-    const own = interaction.customId === WHOIS_PICK &&
-        (interaction.message.interactionMetadata?.user.id === interaction.user.id || interaction.message.flags.has(MessageFlags.Ephemeral));
-    if (own)
-        await interaction.deferUpdate();
-    else
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+/** The member menu under an /alliance card: the picked member's /tracker card, only for the one who picked. */
+async function pickRosterMember(interaction, w) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const args = { uid: interaction.values[0] ?? "" };
     const answer = await membersCall("trackerPlayer", args, readPlayerAnswer, w);
-    const message = typeof answer === "string" ? answer : whoisMessage(answer, args);
-    if (typeof message === "string") {
-        if (own)
-            await interaction.followUp({ content: message, flags: MessageFlags.Ephemeral });
-        else
-            await interaction.editReply(message);
-        return;
-    }
-    await interaction.editReply({ content: "", ...message, allowedMentions: NO_PINGS });
+    const message = typeof answer === "string" ? answer : await trackerMessage(answer, args, w);
+    await interaction.editReply(typeof message === "string" ? message : { ...message, allowedMentions: NO_PINGS });
 }
 /**
  * A /tracker card for one tracker answer: the player with what the sheets know about them and the Update button, or
