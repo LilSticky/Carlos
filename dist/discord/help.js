@@ -50,8 +50,9 @@ export const MEMBER_HELP = [
         summary: "A player's combat card",
         details: "Shows the combat card of a player: Might, readiness and what battle reports showed. The buttons below it open " +
             "the other pages: Squads (the four usual squads and their latest upgrades), Event Lineups (the lineup that did " +
-            "best for each purpose or event), Gear (each hero's gear pieces with level, colour and stars), Tech (the research " +
-            "trees, from Tech windows opened in battle reports) and Raven (its skill, epigraphs and gear). Press **Overview** " +
+            "best for each purpose or event), Gear (each piece per slot: what every hero wears against players and against " +
+            "monsters; its menu suggests how to spread your pieces for PvP or PvE), Tech (the research trees from Tech windows " +
+            "in battle reports, and which to research next) and Raven (its skill, epigraphs and gear). Press **Overview** " +
             "to go back. Only you turn the pages of a card you asked for; anyone else who presses a button gets that page " +
             "just for them.\n\n" +
             "Did the reports get your squads wrong? Under Squads, press **Change squads**: move a squad up with its arrow " +

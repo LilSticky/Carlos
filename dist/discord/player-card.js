@@ -33,7 +33,7 @@ export async function fetchCard(query, d, fresh = true) {
 /** The buttons for the pages; the one of the page shown leads back to the overview. */
 function pageRow(p, page) {
     const pages = ["squads", "lineups", "gear", "tech", "raven"];
-    return new ActionRowBuilder().addComponents(pages.map((x) => x === page
+    return new ActionRowBuilder().addComponents(pages.map((x) => x === page || (x === "gear" && page.startsWith("gear"))
         ? new ButtonBuilder().setCustomId(cardId("page", p.name, "overview")).setLabel(PAGE_LABELS.overview).setStyle(ButtonStyle.Primary)
         : new ButtonBuilder()
             .setCustomId(cardId("page", p.name, x))
@@ -47,6 +47,14 @@ export function cardMessage(card, page, withMenu) {
     if (!p)
         return { embeds: [], components: [] };
     const components = [pageRow(p, page)];
+    if (page.startsWith("gear") && pageAvailable(p, "gearPvp")) {
+        const views = ["gear", "gearPvp", "gearPve"];
+        const what = { gear: "What each hero wears now", gearPvp: "Best spread against players", gearPve: "Best spread against monsters" };
+        components.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
+            .setCustomId(cardId("view", p.name))
+            .setPlaceholder("Optimize gear for PvP or PvE")
+            .addOptions(views.map((v) => ({ label: v === "gear" ? "Worn now" : PAGE_LABELS[v], value: v, description: what[v], default: v === page })))));
+    }
     if (page === "squads" && pageAvailable(p, "squads")) {
         components.push(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(cardId("edit", p.name)).setLabel("Change squads").setStyle(ButtonStyle.Secondary)));
     }
@@ -70,6 +78,8 @@ export async function playerCardComponent(interaction, d) {
         return;
     if (id.kind === "page")
         return showPage(interaction, id.player, id.arg, d);
+    if (id.kind === "view" && interaction.isStringSelectMenu())
+        return showPage(interaction, id.player, (interaction.values[0] ?? "gear"), d);
     if (id.kind === "edit")
         return openEditor(interaction, id.player, d);
     await interaction.deferUpdate();

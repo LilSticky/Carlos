@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { cut, dayMonth, percent, short } from "./format.js";
+import { gearFields, gearPiece, optimizeFields } from "./gear.js";
+import { isMastery, techAdvice } from "./tech.js";
 /**
  * The player card: what anyone may know about a player's combat strength. It comes from Alliance Statistics
  * (stats/BotActions.js, action "card"), which leaves out every value it does not know; so does the card. Member
@@ -129,6 +131,7 @@ const player = z.object({
         heroes: z.array(knownHero).catch([]),
         ravenInfo: ravenInfo.optional().catch(undefined),
         techTrees: z.array(z.object({ tree: z.string(), percent: z.number(), seen: str })).catch([]),
+        gear: z.array(gearPiece).catch([]),
     })
         .optional()
         .catch(undefined),
@@ -166,7 +169,7 @@ export function gearText(gear, quality) {
         .join(" ");
 }
 /** The pages of a player card: the overview first, the others behind a button each. */
-export const CARD_PAGES = ["overview", "squads", "lineups", "gear", "tech", "raven"];
+export const CARD_PAGES = ["overview", "squads", "lineups", "gear", "tech", "raven", "gearPvp", "gearPve"];
 export const PAGE_LABELS = {
     overview: "Overview",
     squads: "Squads",
@@ -174,6 +177,8 @@ export const PAGE_LABELS = {
     gear: "Gear",
     tech: "Tech",
     raven: "Raven",
+    gearPvp: "Gear for PvP",
+    gearPve: "Gear for PvE",
 };
 const colorOf = (p) => (p.member ? COLORS.ours : COLORS.theirs);
 const lines = (...parts) => parts.filter(Boolean).join("\n");
@@ -373,49 +378,67 @@ export function gearPieces(h) {
         .filter(Boolean)
         .join(" · ");
 }
-/** The gear of each hero as read from battle reports: per usual squad, then the other heroes. */
+/** The heroes of the usual squads, in squad order. */
+const squadHeroes = (p) => usualSquads(p).flat();
+/**
+ * The gear per slot: for each hero the piece worn against players and the one against monsters (Hero Gear of the
+ * vault). Without that tab yet: each hero's gear as read most often.
+ */
 function gearEmbed(p) {
-    const heroes = new Map((p.intel?.heroes ?? []).map((h) => [h.hero.toLowerCase(), h]));
-    const line = (name) => {
-        const h = heroes.get(name.toLowerCase());
-        const pieces = h ? gearPieces(h) : "";
-        return pieces ? `**${h.hero}**${h.level !== undefined ? ` · Lv ${h.level}` : ""}\n${pieces}` : "";
-    };
-    const fields = [];
-    const inSquads = new Set();
-    usualSquads(p).forEach((names, i) => {
-        names.forEach((n) => inSquads.add(n.toLowerCase()));
-        fields.push(...fieldOf(`Squad ${i + 1}`, names.map(line).filter(Boolean).join("\n")));
-    });
-    const others = [...heroes.values()].filter((h) => !inSquads.has(h.hero.toLowerCase())).map((h) => line(h.hero)).filter(Boolean);
-    fields.push(...fieldOf("Other heroes", others.slice(0, 8).join("\n")));
-    const seen = [...heroes.values()].map((h) => h.seen ?? "").sort().pop();
+    const pieces = p.intel?.gear ?? [];
+    let fields;
+    if (pieces.length) {
+        fields = gearFields(pieces, squadHeroes(p));
+    }
+    else {
+        const heroes = (p.intel?.heroes ?? []).filter((h) => gearPieces(h));
+        const order = squadHeroes(p).map((h) => h.toLowerCase());
+        heroes.sort((a, b) => ((order.indexOf(a.hero.toLowerCase()) + 1) || 999) - ((order.indexOf(b.hero.toLowerCase()) + 1) || 999));
+        fields = GEAR_SLOTS.map((slot) => ({
+            name: slot,
+            value: heroes.map((h) => {
+                const one = gearPieces(h).split(" · ").find((x) => x.startsWith(slot));
+                return one ? `**${h.hero}** · ${one.slice(slot.length + 1)}` : "";
+            }).filter(Boolean).join("\n").slice(0, 1024),
+        })).filter((x) => x.value);
+    }
+    const seen = (pieces.length ? pieces.map((x) => x.last ?? "") : (p.intel?.heroes ?? []).map((h) => h.seen ?? "")).sort().pop();
     return {
         color: colorOf(p),
         title: `${p.name} · Gear`,
-        description: "-# Each piece as read from battle reports: level, frame colour and stars.",
+        description: "-# Each piece as read from reports: rarity, level and stars. PvP: worn in the latest fight against players; PvE: against monsters. Pick below how to spread it best.",
         fields: fields.slice(0, 25),
         footer: seen ? { text: `Latest report with gear: ${seen}` } : undefined,
     };
 }
-/** The research trees: completed, strong points and where there is most to gain. */
+/** The best spread of the known pieces over the squads' heroes, for fights against players or monsters. */
+function optimizeEmbed(p, use) {
+    const why = use === "PvE"
+        ? "Against monsters SSR pieces carry a monster bonus that grows up to Lv.30, so they come before stronger UR pieces there."
+        : "Against players the SSR monster bonus counts for nothing: rarity, level and stars decide.";
+    return {
+        color: colorOf(p),
+        title: `${p.name} · Gear for ${use}`,
+        description: `-# Swords and gloves to the carries first, armor and boots to the tanks first, supports get what is left (their jobs are too different to compare). ${why} Where reports showed a piece doing better on a hero, that counts first.`,
+        fields: optimizeFields(p.intel?.gear ?? [], squadHeroes(p), use).slice(0, 25),
+    };
+}
+/** The research trees: what is done, and where to put research time and resources next. */
 function techEmbed(p) {
-    const trees = p.intel?.techTrees ?? [];
-    const list = (xs) => xs.map((t) => `${t.tree} ${t.percent}%`).join(" · ");
+    const trees = (p.intel?.techTrees ?? []).filter((t) => !isMastery(t.tree));
+    const advice = techAdvice(trees);
     const done = trees.filter((t) => t.percent >= 100);
-    const strong = trees.filter((t) => t.percent >= 60 && t.percent < 100).sort((a, b) => b.percent - a.percent);
-    const weak = trees.filter((t) => t.percent < 60).sort((a, b) => a.percent - b.percent);
-    const seen = trees.map((t) => t.seen ?? "").sort().pop();
+    const seen = (p.intel?.techTrees ?? []).map((t) => t.seen ?? "").sort().pop();
     return {
         color: colorOf(p),
         title: `${p.name} · Tech`,
         description: p.intel?.tech !== undefined ? `Tech power **${short(p.intel.tech)}**` : undefined,
         fields: [
+            ...fieldOf("Research next", advice.next.map((t, i) => `${i + 1}. **${t.tree}** ${t.percent}%: ${t.why}`).join("\n")),
+            ...fieldOf("Leave for later", advice.later.map((t) => `**${t.tree}** ${t.percent}%: ${t.why}`).join("\n")),
             ...fieldOf("Completed", done.map((t) => t.tree).join(" · ")),
-            ...fieldOf("Strong points", list(strong)),
-            ...fieldOf("Room to improve", list(weak)),
         ],
-        footer: seen ? { text: `Tech window of ${seen}` } : undefined,
+        footer: { text: [seen ? `Tech window of ${seen}` : "", "faction masteries left out: not in the game yet"].filter(Boolean).join(" · ") },
     };
 }
 /** The Raven with its skill, epigraphs and gear. */
@@ -442,7 +465,10 @@ export function pageAvailable(p, page) {
         case "lineups":
             return (i?.setups ?? []).some((r) => !SETUPS_NOT_ON_CARD.has(r.group));
         case "gear":
-            return (i?.heroes ?? []).some((h) => gearPieces(h));
+            return (i?.gear ?? []).length > 0 || (i?.heroes ?? []).some((h) => gearPieces(h));
+        case "gearPvp":
+        case "gearPve":
+            return (i?.gear ?? []).length > 0 && usualSquads(p).length > 0;
         case "tech":
             return (i?.techTrees ?? []).length > 0;
         case "raven":
@@ -454,8 +480,17 @@ export function cardPage(answer, page) {
     const p = answer.player;
     if (!p)
         return [];
-    const build = { overview: () => overviewEmbed(p, answer.matches), squads: squadsEmbed, lineups: lineupsEmbed, gear: gearEmbed, tech: techEmbed, raven: ravenEmbed };
-    return [page === "overview" ? overviewEmbed(p, answer.matches) : build[page](p)];
+    const build = {
+        overview: () => overviewEmbed(p, answer.matches),
+        squads: () => squadsEmbed(p),
+        lineups: () => lineupsEmbed(p),
+        gear: () => gearEmbed(p),
+        tech: () => techEmbed(p),
+        raven: () => ravenEmbed(p),
+        gearPvp: () => optimizeEmbed(p, "PvP"),
+        gearPve: () => optimizeEmbed(p, "PvE"),
+    };
+    return [build[page]()];
 }
 /** The overview with the squads below it, for cards without buttons (/tracker). */
 export function cardEmbeds(answer) {
