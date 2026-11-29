@@ -5,7 +5,7 @@ picture after the screenshot kind it shows: `squads.png`, or `battle-1.png`, `ba
 in number order). PNG, JPEG or WebP, each under 8 MB.
 
 Kinds: `squads`, `hero`, `roster`, `barracks`, `epigraph`, `battle`, `pve`, `scout`, `defense`, `arena`,
-`campaign`, `bosslog`, `bossrank` (the keys of `SCREENSHOT_KINDS`).
+`campaign`, `bosslog`, `bossrank`, `elixir` (the keys of `SCREENSHOT_KINDS`).
 
 The battle report against a player has one message per tab, each with its own picture: `battle-1` Overview,
 `battle-2` Hero, `battle-3` Lineup, `battle-4` Battle Statistics. A report against a monster has no Overview tab, a

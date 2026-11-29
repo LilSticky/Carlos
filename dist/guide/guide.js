@@ -11,7 +11,7 @@ export const SCREENSHOT_GROUPS = [
             { key: "squads", name: "Squad overview", how: "Triangular Arena (every second week): the screen with all your squads and their Squad Might." },
             { key: "hero", name: "Hero page", how: "Open a hero. Send the tabs **Stats**, **Stars** and **Skill**." },
             { key: "roster", name: "Hero list", how: "Hero screen, tab **All**. Scroll and send each part." },
-            { key: "barracks", name: "Barracks", how: "The Barracks window with your soldiers per tier. Once a day it earns 5 points, more on the days of the combat readiness check (Day IV and Rest Day)." },
+            { key: "barracks", name: "Barracks", how: "The Barracks window with your soldiers per tier. Once a day it earns 5 points, more on the days Carlos posts a combat readiness check." },
             { key: "epigraph", name: "Raven Epigraph", how: "Tap one epigraph: its info window." },
         ],
     },
@@ -22,26 +22,29 @@ export const SCREENSHOT_GROUPS = [
             {
                 key: "battle",
                 name: "Battle report against a player",
-                how: "Open the report in your Mail and send **every tab** in one post.",
+                how: "Open the report in your Mail and send **every tab** in one post. In the Lineup tab you can give more: tap the " +
+                    "blue arrow next to **Battle Details** and scroll through the list, and tap the **!** buttons (Tech, Raven and " +
+                    "others) to open their windows. Send those too: they fill the Tech and Raven pages of **/player**.",
                 tabs: ["Overview", "Hero", "Lineup", "Battle Statistics"],
                 note: {
                     text: "Against a monster there is no Overview tab. No troops on the other side? Then there is no Lineup tab either.",
                     image: "raid",
                 },
             },
-            { key: "pve", name: "Battle report against a monster", how: "Same as above, for a Blight or another monster." },
+            { key: "pve", name: "Battle report against a monster", how: "Same as above, for a Blight, a thief or another monster." },
             { key: "scout", name: "Scout report", how: "The report with the scouted player's squads." },
             { key: "defense", name: "Defense Lineup (Arena)", how: "In the Arena, tap another player: the small window with their five heroes." },
         ],
     },
     {
         key: "shots-rank",
-        title: "What to screenshot: rankings, campaign and Demon King",
+        title: "What to screenshot: rankings, campaign, Demon King and events",
         kinds: [
             { key: "arena", name: "Arena ranking", how: "Scroll and send several pictures for more players." },
-            { key: "campaign", name: "Campaign result", how: "The Victory or Defeat screen of a stage." },
+            { key: "campaign", name: "Campaign result", how: "The Victory or Defeat screen of a stage, and its statistics window if you open it." },
             { key: "bosslog", name: "Demon King Blight: Battle Log", how: "The Battle Log window of the daily Demon King." },
             { key: "bossrank", name: "Demon King Blight: DMG Rank", how: "The DMG Rank window of the Demon King." },
+            { key: "elixir", name: "Elixir Scramble result", how: "The mail **[Elixir Scramble] Operation Results** after a match. Scroll and send every part of it." },
         ],
     },
 ];
@@ -97,6 +100,11 @@ export function guidePosts(ctx) {
         announced.push("## Undead Siege\nBefore each siege: press **Participate**, or **Stay out** if your plans change. Shortly before the start " +
             "Carlos posts the defense plan. If you are mentioned, send your squads.");
     }
+    if (ctx.sheets.members) {
+        announced.push(`## Intel Quests\nOn some days the officers want certain reports, for example a combat readiness check of your Barracks. ` +
+            `Carlos posts a card: what to send, the extra intel points and until when it is open, in your own time. Post the ` +
+            `screenshots in ${upload}.`);
+    }
     if (announced.length) {
         channels.push({
             key: "announce",
@@ -114,7 +122,8 @@ export function guidePosts(ctx) {
             {
                 text: `# ${upload}\n` +
                     "- Post up to **10 screenshots at once**. No text needed, no cropping.\n" +
-                    "- Carlos reads them for you, and the officers get the numbers. Every report earns **intel points**.\n" +
+                    "- Carlos reads them for you, and the officers get the numbers. Every report earns **intel points**; the " +
+                    "**Intel Scoreboard** post in this forum shows who leads.\n" +
                     "- Once read, your post gets a **rank** for the new intel it brought, like a covert op: N, R, SR, SSR or UR, 1 to 6 stars.\n" +
                     "- Something went wrong? Press **Retry** under Carlos's answer.\n" +
                     "- Private? Use **/whisper** instead.\n\n" +
@@ -141,8 +150,9 @@ export function guidePosts(ctx) {
             "# Start here\n" +
                 "Carlos is our alliance bot.\n" +
                 "1. Run **/iam** once with your in-game name.\n" +
-                `2. Post game screenshots in ${upload}.\n` +
-                "3. Type **/help** for all commands.",
+                `2. Post game screenshots in ${upload}. They earn intel points for the **Intel Scoreboard**.\n` +
+                `3. Keep an eye on ${announce}: Carlos posts his cards there.\n` +
+                "4. Type **/help** for all commands.",
             `**Channels:**\n${list(channels)}`,
             `**Commands:**\n${list(commands)}`,
             FOOTER,
