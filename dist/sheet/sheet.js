@@ -18,13 +18,6 @@ const answer = z.union([
     z.object({ ok: z.literal(false), error: z.string() }),
 ]);
 const names = z.array(z.string());
-const kindList = z.array(z.object({ key: z.string().min(1), label: z.string().min(1) }));
-const recordingStart = z.object({
-    id: z.string().min(1),
-    parts: z.number().int().positive(),
-    partBytes: z.number().int().positive(),
-    name: z.string().min(1),
-});
 const uploadRankList = z.array(z.object({
     uploadId: z.string().min(1),
     status: z.enum(["waiting", "done", "gone"]),
@@ -104,17 +97,6 @@ export function createSheet(options) {
                 b64: Buffer.from(p.jpeg).toString("base64"),
             });
             return typeof body["member"] === "string" ? body["member"] : p.member;
-        },
-        async kinds() {
-            return readable(kindList, (await call("kinds"))["kinds"]);
-        },
-        async startRecording(r) {
-            const body = await call("recording", { name: r.member, kind: r.kind, size: r.size, mime: r.mime });
-            return readable(recordingStart, body);
-        },
-        async sendPart(id, index, bytes) {
-            // a part is 8 MiB: the sheet takes a minute at most, but give it room
-            await call("part", { id, index, b64: Buffer.from(bytes).toString("base64") }, options.timeoutMs ?? 300_000);
         },
         async uploadRanks(uploadIds) {
             if (!uploadIds.length)

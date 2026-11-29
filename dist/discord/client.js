@@ -24,7 +24,6 @@ import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, t
 import { syncGuide } from "./guide-forum.js";
 import { startScoresBoard } from "./scores-board.js";
 import { startRankWatch } from "./rank-watch.js";
-import { catchUpVideos, VIDEO_MENU, videoMenu, videoPost } from "./video-inbox.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 /** Littlegrayfoxy's /fuckoff: while Carlos sulks, Littlegrayfoxy's commands get a snub instead of an answer. */
 const sulk = new Sulk();
@@ -56,8 +55,6 @@ export async function connect(w) {
             startScoresBoard(ready, w.scores);
         if (w.ranks)
             startRankWatch(ready, w.ranks);
-        if (w.video)
-            void catchUpVideos(ready, w.video).catch((e) => w.log(`Video inbox catch-up failed: ${String(e)}`));
     });
     client.on(Events.InteractionCreate, (interaction) => {
         if (interaction.guildId !== w.config.guildId)
@@ -78,9 +75,6 @@ export async function connect(w) {
         }
         else if (interaction.isStringSelectMenu() && interaction.customId === FARM_MENU) {
             void pickFarm(interaction, w).catch((e) => w.log(`Farm menu failed: ${String(e)}`));
-        }
-        else if (interaction.isStringSelectMenu() && interaction.customId.startsWith(VIDEO_MENU) && w.video) {
-            void videoMenu(interaction, w.video).catch((e) => w.log(`Video menu failed: ${String(e)}`));
         }
         else if (interaction.isButton() && interaction.customId.startsWith(RETRACE)) {
             void retrace(interaction, w).catch((e) => w.log(`Retrace failed: ${String(e)}`));
@@ -105,11 +99,6 @@ export async function connect(w) {
         }
     });
     client.on(Events.MessageCreate, (message) => {
-        if (w.video && !message.author.bot && message.guildId === w.config.guildId && message.channelId === w.video.channelId) {
-            if (message.attachments.size)
-                void videoPost(message, w.video).catch((e) => w.log(`Video ${message.id} failed: ${String(e)}`));
-            return;
-        }
         if (message.author.bot || message.guildId !== w.config.guildId || message.channelId !== w.config.uploadChannelId)
             return;
         if (!message.attachments.size)
