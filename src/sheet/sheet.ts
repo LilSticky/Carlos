@@ -19,6 +19,18 @@ export interface Sheet {
   sendPicture(picture: PictureToSend): Promise<string>;
   /** What these uploads earned once read (up to UPLOAD_RANKS_MAX IDs per call). */
   uploadRanks(uploadIds: readonly string[]): Promise<UploadRank[]>;
+  /** The overlay app's uploads that arrived since then (the sheet looks two days back at most), oldest first. */
+  overlayUploads(since: Date): Promise<OverlayUpload[]>;
+  /** Picture `index` of an overlay upload (JPEG). */
+  overlayPicture(uploadId: string, index: number): Promise<Uint8Array>;
+}
+
+/** An upload a member sent with the overlay app, straight to the sheet, not through Discord. */
+export interface OverlayUpload {
+  readonly uploadId: string;
+  readonly member: string;
+  readonly at: Date;
+  readonly count: number;
 }
 
 /** The most upload IDs one uploadRanks call takes (the sheet's limit). */
@@ -76,6 +88,15 @@ const uploadRankList = z.array(
     status: z.enum(["waiting", "done", "gone"]),
     points: z.number().nullable(),
     rank: z.object({ tier: z.enum(["N", "R", "SR", "SSR", "UR"]), stars: z.number().int().min(1).max(6) }).nullable(),
+  }),
+);
+
+const overlayUploadList = z.array(
+  z.object({
+    uploadId: z.string().regex(/^ovl-[A-Za-z0-9-]{4,36}$/),
+    member: z.string().min(1),
+    at: z.iso.datetime(),
+    count: z.number().int().min(1).max(10),
   }),
 );
 
@@ -163,6 +184,15 @@ export function createSheet(options: SheetOptions): Sheet {
     async uploadRanks(uploadIds) {
       if (!uploadIds.length) return [];
       return readable(uploadRankList, (await call("uploadRanks", { uploadIds: [...uploadIds] }))["uploads"]);
+    },
+    async overlayUploads(since) {
+      const list = readable(overlayUploadList, (await call("overlayUploads", { since: since.toISOString() }))["uploads"]);
+      return list.map((u) => ({ ...u, at: new Date(u.at) }));
+    },
+    async overlayPicture(uploadId, index) {
+      const b64 = (await call("overlayPicture", { uploadId, index }))["b64"];
+      if (typeof b64 !== "string" || !b64) throw new SheetError("The alliance sheet sent an answer Carlos cannot read.", true);
+      return new Uint8Array(Buffer.from(b64, "base64"));
     },
   };
 }

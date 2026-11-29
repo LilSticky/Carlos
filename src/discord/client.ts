@@ -55,6 +55,7 @@ import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, t
 import { syncGuide, type GuideDeps } from "./guide-forum.js";
 import { startScoresBoard, type ScoresDeps } from "./scores-board.js";
 import { startRankWatch, type RankWatchDeps } from "./rank-watch.js";
+import { startOverlayWatch, type OverlayWatchDeps } from "./overlay-watch.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 
 /** Littlegrayfoxy's /fuckoff: while Carlos sulks, Littlegrayfoxy's commands get a snub instead of an answer. */
@@ -85,6 +86,8 @@ export interface Wiring {
   readonly scores?: ScoresDeps;
   /** The rank reaction on each read upload in the upload channel. */
   readonly ranks?: RankWatchDeps;
+  /** The overlay app's uploads, posted in the upload channel like the members' own. */
+  readonly overlayPosts?: OverlayWatchDeps;
   readonly log: (line: string) => void;
 }
 
@@ -111,6 +114,7 @@ export async function connect(w: Wiring): Promise<Client> {
     if (w.guide) void syncGuide(ready, w.guide).catch((e: unknown) => w.log(`Guide forum not updated: ${String(e)}`));
     if (w.scores) startScoresBoard(ready, w.scores);
     if (w.ranks) startRankWatch(ready, w.ranks);
+    if (w.overlayPosts) startOverlayWatch(ready, w.overlayPosts);
   });
 
   client.on(Events.InteractionCreate, (interaction) => {
