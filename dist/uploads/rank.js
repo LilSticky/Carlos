@@ -46,19 +46,34 @@ export async function showRanks(d) {
         else
             waits.push(w);
     }
-    let shown = 0;
+    const byId = new Map();
     for (let i = 0; i < waits.length; i += UPLOAD_RANKS_MAX) {
         const batch = waits.slice(i, i + UPLOAD_RANKS_MAX);
-        const byId = new Map((await d.sheet.uploadRanks(batch.map((w) => w.uploadId))).map((u) => [u.uploadId, u]));
-        for (const w of batch) {
-            const u = byId.get(w.uploadId);
-            if (!u || u.status === "waiting")
-                continue;
-            if (u.status === "done" && u.rank && (await d.react(w, u.rank)))
-                shown++;
+        for (const u of await d.sheet.uploadRanks(batch.map((w) => w.uploadId)))
+            byId.set(u.uploadId, u);
+    }
+    // one post can carry several uploads (Carlos groups the overlay's): it gets one reaction, the best rank of them,
+    // once none of them is still waiting
+    const byPost = new Map();
+    for (const w of waits)
+        byPost.set(w.messageId, [...(byPost.get(w.messageId) ?? []), w]);
+    let shown = 0;
+    for (const post of byPost.values()) {
+        const ranks = post.map((w) => byId.get(w.uploadId));
+        if (ranks.some((u) => !u || u.status === "waiting"))
+            continue;
+        const best = bestRank(ranks.flatMap((u) => (u?.status === "done" && u.rank ? [u.rank] : [])));
+        if (best && (await d.react(post[0], best)))
+            shown++;
+        for (const w of post)
             d.store.remove(w.uploadId);
-        }
     }
     return shown;
+}
+const TIERS = ["N", "R", "SR", "SSR", "UR"];
+/** The highest of these ranks (rarity first, then stars), or undefined for none. */
+export function bestRank(ranks) {
+    const score = (r) => TIERS.indexOf(r.tier) * 10 + r.stars;
+    return ranks.reduce((best, r) => (!best || score(r) > score(best) ? r : best), undefined);
 }
 //# sourceMappingURL=rank.js.map
