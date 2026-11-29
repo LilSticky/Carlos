@@ -36,8 +36,8 @@ export function squadOfHero(squads: Squads, hero: string): number {
 
 // ---------- the ids of the card's buttons and menus ----------
 
-/** Page buttons: "pc:<page>:<player>". The squad editor: "pcedit", "pcup:<n>", "pcpick", "pcput:<squad>.<pos>", "pcswap:<squad>.<pos>|<hero>", "pcback". */
-export const CARD_IDS = { page: "pc", edit: "pcedit", up: "pcup", pick: "pcpick", put: "pcput", swap: "pcswap", back: "pcback" } as const;
+/** Page buttons: "pc:<page>:<player>"; the Gear page's menu "pcview" (the page is the value). The squad editor: "pcedit", "pcup:<n>", "pcpick", "pcput:<squad>.<pos>", "pcswap:<squad>.<pos>|<hero>", "pcback". */
+export const CARD_IDS = { page: "pc", view: "pcview", edit: "pcedit", up: "pcup", pick: "pcpick", put: "pcput", swap: "pcswap", back: "pcback" } as const;
 export type CardIdKind = keyof typeof CARD_IDS;
 
 /** A component id: kind, an optional argument and the player's name (Discord allows 100 characters). */

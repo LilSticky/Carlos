@@ -63,7 +63,7 @@ function pageRow(p: CardPlayer, page: CardPage): ActionRowBuilder<ButtonBuilder>
   const pages: CardPage[] = ["squads", "lineups", "gear", "tech", "raven"];
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     pages.map((x) =>
-      x === page
+      x === page || (x === "gear" && page.startsWith("gear"))
         ? new ButtonBuilder().setCustomId(cardId("page", p.name, "overview")).setLabel(PAGE_LABELS.overview).setStyle(ButtonStyle.Primary)
         : new ButtonBuilder()
             .setCustomId(cardId("page", p.name, x))
@@ -79,6 +79,18 @@ export function cardMessage(card: CardAnswer, page: CardPage, withMenu: boolean)
   const p = card.player;
   if (!p) return { embeds: [], components: [] };
   const components: Row[] = [pageRow(p, page)];
+  if (page.startsWith("gear") && pageAvailable(p, "gearPvp")) {
+    const views: CardPage[] = ["gear", "gearPvp", "gearPve"];
+    const what: Record<string, string> = { gear: "What each hero wears now", gearPvp: "Best spread against players", gearPve: "Best spread against monsters" };
+    components.push(
+      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(cardId("view", p.name))
+          .setPlaceholder("Optimize gear for PvP or PvE")
+          .addOptions(views.map((v) => ({ label: v === "gear" ? "Worn now" : PAGE_LABELS[v], value: v, description: what[v]!, default: v === page }))),
+      ),
+    );
+  }
   if (page === "squads" && pageAvailable(p, "squads")) {
     components.push(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -110,6 +122,7 @@ export async function playerCardComponent(interaction: ButtonInteraction | Strin
   const id = readCardId(interaction.customId);
   if (!id) return;
   if (id.kind === "page") return showPage(interaction, id.player, id.arg as CardPage, d);
+  if (id.kind === "view" && interaction.isStringSelectMenu()) return showPage(interaction, id.player, (interaction.values[0] ?? "gear") as CardPage, d);
   if (id.kind === "edit") return openEditor(interaction, id.player, d);
   await interaction.deferUpdate();
   const card = await fetchCard(id.player, d, false);

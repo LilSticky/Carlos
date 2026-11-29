@@ -135,37 +135,41 @@ describe("card pages", () => {
     ]);
   });
 
-  it("shows each hero's gear per squad, with colour and stars", () => {
-    const g = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[]; heroes: unknown[] } } };
-    g.player.intel.roster = [{ group: "Usual squads", setup: "Squad 1", heroes: "Hero B 140 10*" }];
-    g.player.intel.heroes = [
-      { hero: "Hero B", level: 140, gear: "60/30/40/40", gearQuality: "red/orange/purple/grey", gearStars: "3/0/1/0", seen: "2026-11-24" },
-      { hero: "Hero X", level: 90, gear: "10/10/10/10", gearQuality: "blue/blue/blue/blue" },
+  it("shows the gear by piece: each hero's PvP and PvE piece, the squads' heroes first", () => {
+    const g = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[]; gear: unknown[] } } };
+    g.player.intel.roster = [{ group: "Usual squads", setup: "Squad 1", heroes: "Annie 140, Arthur 140" }];
+    g.player.intel.gear = [
+      { hero: "Zed", role: "Tank", slot: "Gloves", rarity: "SR", level: 15, now: "PvP, PvE", last: "2026-11-20" },
+      { hero: "Annie", role: "Carry", slot: "Gloves", rarity: "UR", level: 42, stars: 1, now: "PvP", last: "2026-11-22" },
+      { hero: "Annie", role: "Carry", slot: "Gloves", rarity: "SSR", level: 30, now: "PvE", last: "2026-11-23" },
+      { hero: "Arthur", role: "Tank", slot: "Sword", rarity: "UR", level: 40, now: "PvP, PvE", last: "2026-11-24" },
     ];
     const [page] = cardPage(readCard(g)!, "gear");
     expect(page?.fields?.map((x) => [x.name, x.value])).toEqual([
-      ["Squad 1", "**Hero B** · Lv 140\nSword 60 red 3★ · Armor 30 orange · Gloves 40 purple 1★ · Boots 40"],
-      ["Other heroes", "**Hero X** · Lv 90\nSword 10 blue · Armor 10 blue · Gloves 10 blue · Boots 10 blue"],
+      ["Sword", "**Arthur** · UR Lv 40"],
+      ["Gloves", "**Annie** · PvP UR Lv 42 1★ · PvE SSR Lv 30\n**Zed** · SR Lv 15"],
     ]);
     expect(page?.footer?.text).toBe("Latest report with gear: 2026-11-24");
   });
 
-  it("sorts the research trees into completed, strong points and room to improve", () => {
+  it("recommends where to research next instead of listing every tree", () => {
     const t = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { techTrees: unknown[] } } };
     t.player.intel.techTrees = [
       { tree: "Squad 1", percent: 100, seen: "2026-11-20" },
-      { tree: "Hero", percent: 41, seen: "2026-11-20" },
+      { tree: "Squad 2", percent: 4 },
+      { tree: "Hero", percent: 41 },
       { tree: "Soldier", percent: 82, seen: "2026-11-22" },
-      { tree: "Offensive Tactics", percent: 0, seen: "2026-11-22" },
+      { tree: "Elite Troop", percent: 30 },
+      { tree: "Offensive Tactics", percent: 0 },
+      { tree: "Warlock Mastery", percent: 0 },
     ];
     const [page] = cardPage(readCard(t)!, "tech");
-    expect(page?.description).toBe("Tech power **3.1M**");
     expect(page?.fields?.map((x) => [x.name, x.value])).toEqual([
+      ["Research next", "1. **Soldier** 82%: opens the next troop tier (T10), the biggest step in a fight\n2. **Elite Troop** 30%: makes every soldier you field stronger"],
+      ["Leave for later", "**Hero** 41%: costs the most per point of Might, so it comes last\n**Squad 2** 4%: the same bonuses as Squad 1 and 4 at a far higher price"],
       ["Completed", "Squad 1"],
-      ["Strong points", "Soldier 82%"],
-      ["Room to improve", "Offensive Tactics 0% · Hero 41%"],
     ]);
-    expect(page?.footer?.text).toBe("Tech window of 2026-11-22");
+    expect(page?.footer?.text).toBe("Tech window of 2026-11-22 · faction masteries left out: not in the game yet");
   });
 
   it("shows the Raven with skill, epigraphs, gear and its boost to every hero", () => {

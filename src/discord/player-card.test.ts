@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readCard } from "../cards/card.js";
-import { editorMessage } from "./player-card.js";
+import { cardMessage, editorMessage } from "./player-card.js";
 
 const card = readCard({
   matches: [],
@@ -48,5 +48,36 @@ describe("squad editor", () => {
     const swap = parts(m).find((x) => x.label === "Swap");
     expect(swap).toMatchObject({ custom_id: "pcswap:1.1|B1:Alpha", disabled: false });
     expect(m.content).toContain("**A2** out, **B1** in (Squad 1): A2 goes to Squad 2");
+  });
+});
+
+describe("gear view menu", () => {
+  const withGear = readCard({
+    matches: [],
+    player: {
+      name: "Alpha",
+      member: true,
+      intel: {
+        roster: [{ group: "Usual squads", setup: "Squad 1", heroes: "A1 140" }],
+        gear: [{ hero: "A1", role: "Carry", slot: "Sword", rarity: "UR", level: 40, now: "PvP, PvE" }],
+      },
+    },
+  })!;
+
+  it("offers Worn now, PvP and PvE under the Gear page, the page shown picked", () => {
+    const m = cardMessage(withGear, "gearPve", false);
+    const menu = m.components.flatMap((r) => r.toJSON().components as unknown[]).find((c) => (c as { custom_id: string }).custom_id === "pcview::Alpha") as
+      | { options: { value: string; default?: boolean }[] }
+      | undefined;
+    expect(menu?.options.map((o) => [o.value, o.default])).toEqual([["gear", false], ["gearPvp", false], ["gearPve", true]]);
+    expect(m.embeds[0]?.title).toBe("Alpha · Gear for PvE");
+    // the Gear button leads back to the overview while any gear view is shown
+    const gearButton = m.components[0]!.toJSON().components.find((c) => (c as { custom_id?: string }).custom_id === "pc:overview:Alpha");
+    expect(gearButton).toBeDefined();
+  });
+
+  it("has no menu on the other pages", () => {
+    const ids = cardMessage(withGear, "squads", false).components.flatMap((r) => r.toJSON().components as { custom_id?: string }[]).map((c) => c.custom_id);
+    expect(ids).not.toContain("pcview::Alpha");
   });
 });
