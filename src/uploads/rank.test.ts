@@ -105,6 +105,18 @@ describe("showRanks", () => {
     expect(t.store.waiting()).toEqual([]);
   });
 
+  it("gives a post with several uploads one reaction, the best rank, once all of them are read", async () => {
+    let second: UploadRank = { uploadId: "dc-2", status: "waiting", points: null, rank: null };
+    const t = setup(() => [done(1, { tier: "SR", stars: 5 }), second, done(3, null, 0)]);
+    [1, 2, 3].forEach((n) => t.store.add({ ...wait(n), messageId: "post" }));
+    expect(await showRanks(t.deps)).toBe(0);
+    expect(t.store.waiting()).toHaveLength(3);
+    second = done(2, { tier: "SSR", stars: 1 });
+    expect(await showRanks(t.deps)).toBe(1);
+    expect(t.reacted).toEqual([["post", { tier: "SSR", stars: 1 }]]);
+    expect(t.store.waiting()).toEqual([]);
+  });
+
   it("keeps the uploads when the sheet cannot be reached", async () => {
     const t = setup(() => {
       throw new Error("down");

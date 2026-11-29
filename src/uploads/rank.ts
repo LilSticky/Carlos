@@ -1,4 +1,4 @@
-import type { IntelRank, Sheet } from "../sheet/sheet.js";
+import type { IntelRank, Sheet, UploadRank } from "../sheet/sheet.js";
 import { UPLOAD_RANKS_MAX } from "../sheet/sheet.js";
 import type { RankStore, RankWait } from "../storage/rank-store.js";
 
@@ -69,16 +69,30 @@ export async function showRanks(d: RankDeps): Promise<number> {
     if (w.sentAt.getTime() < oldest) d.store.remove(w.uploadId);
     else waits.push(w);
   }
-  let shown = 0;
+  const byId = new Map<string, UploadRank>();
   for (let i = 0; i < waits.length; i += UPLOAD_RANKS_MAX) {
     const batch = waits.slice(i, i + UPLOAD_RANKS_MAX);
-    const byId = new Map((await d.sheet.uploadRanks(batch.map((w) => w.uploadId))).map((u) => [u.uploadId, u]));
-    for (const w of batch) {
-      const u = byId.get(w.uploadId);
-      if (!u || u.status === "waiting") continue;
-      if (u.status === "done" && u.rank && (await d.react(w, u.rank))) shown++;
-      d.store.remove(w.uploadId);
-    }
+    for (const u of await d.sheet.uploadRanks(batch.map((w) => w.uploadId))) byId.set(u.uploadId, u);
+  }
+  // one post can carry several uploads (Carlos groups the overlay's): it gets one reaction, the best rank of them,
+  // once none of them is still waiting
+  const byPost = new Map<string, RankWait[]>();
+  for (const w of waits) byPost.set(w.messageId, [...(byPost.get(w.messageId) ?? []), w]);
+  let shown = 0;
+  for (const post of byPost.values()) {
+    const ranks = post.map((w) => byId.get(w.uploadId));
+    if (ranks.some((u) => !u || u.status === "waiting")) continue;
+    const best = bestRank(ranks.flatMap((u) => (u?.status === "done" && u.rank ? [u.rank] : [])));
+    if (best && (await d.react(post[0]!, best))) shown++;
+    for (const w of post) d.store.remove(w.uploadId);
   }
   return shown;
+}
+
+const TIERS: readonly IntelRank["tier"][] = ["N", "R", "SR", "SSR", "UR"];
+
+/** The highest of these ranks (rarity first, then stars), or undefined for none. */
+export function bestRank(ranks: readonly IntelRank[]): IntelRank | undefined {
+  const score = (r: IntelRank) => TIERS.indexOf(r.tier) * 10 + r.stars;
+  return ranks.reduce<IntelRank | undefined>((best, r) => (!best || score(r) > score(best) ? r : best), undefined);
 }
