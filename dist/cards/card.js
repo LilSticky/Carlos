@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cut, dayMonth, percent, short, table } from "./format.js";
+import { cut, dayMonth, percent, short } from "./format.js";
 /**
  * The player card: what anyone may know about a player's combat strength. It comes from Alliance Statistics
  * (stats/BotActions.js, action "card"), which leaves out every value it does not know; so does the card. Member
@@ -58,6 +58,34 @@ const rosterRow = z.object({
     seen: str,
     note: str,
 });
+/** A hero the player was seen with: as last seen, gear and skills per slot as read most often. */
+const knownHero = z.object({
+    hero: z.string(),
+    level: num,
+    stars: num,
+    faction: str,
+    gear: str,
+    gearQuality: str,
+    gearStars: str,
+    skills: str,
+    seen: str,
+});
+/** The Raven as last seen in reports; gear: the levels of its eight pieces; heroAtk/Def/Hp: its boost to every hero. */
+const ravenInfo = z.object({
+    power: num,
+    level: num,
+    stars: num,
+    skillLevel: num,
+    skillStars: num,
+    evolve: num,
+    epigraphStar: num,
+    epigraphs: str,
+    gear: str,
+    heroAtk: num,
+    heroDef: num,
+    heroHp: num,
+    seen: str,
+});
 const player = z.object({
     name: z.string(),
     member: z.boolean().catch(false),
@@ -98,6 +126,9 @@ const player = z.object({
         arena: z.object({ rank: num, points: num, tier: str, seen: str }).optional().catch(undefined),
         roster: z.array(rosterRow).catch([]),
         setups: z.array(rosterRow).catch([]),
+        heroes: z.array(knownHero).catch([]),
+        ravenInfo: ravenInfo.optional().catch(undefined),
+        techTrees: z.array(z.object({ tree: z.string(), percent: z.number(), seen: str })).catch([]),
     })
         .optional()
         .catch(undefined),
@@ -115,13 +146,6 @@ export function sideLabel(p) {
 }
 const field = (name, value, inline = true) => value ? [{ name, value: cut(value, 1024), inline }] : [];
 const val = (n, f = short) => (n === undefined ? undefined : f(n));
-/** "Lv.125 5★ · skill Lv.125 4★" from a squad sighting. */
-function ravenText(s, fallback) {
-    if (!s || s.ravenLevel === undefined)
-        return fallback?.replace(/(\d)\*/g, "$1★");
-    const skill = s.ravenSkillLevel !== undefined ? ` · skill Lv.${s.ravenSkillLevel}${s.ravenSkillStars !== undefined ? ` ${s.ravenSkillStars}★` : ""}` : "";
-    return `Lv.${s.ravenLevel}${s.ravenStars !== undefined ? ` ${s.ravenStars}★` : ""}${skill}`;
-}
 /** "orange 3/orange 3/purple 4/orange 3" -> "3× orange 3, purple 4". */
 export function epigraphText(text) {
     if (!text)
@@ -141,51 +165,49 @@ export function gearText(gear, quality) {
         .map((g, i) => `${g}${/red/i.test(q[i] ?? "") ? "+" : ""}`)
         .join(" ");
 }
-function profileEmbed(p, matches) {
+/** The pages of a player card: the overview first, the others behind a button each. */
+export const CARD_PAGES = ["overview", "squads", "lineups", "gear", "tech", "raven"];
+export const PAGE_LABELS = {
+    overview: "Overview",
+    squads: "Squads",
+    lineups: "Event Lineups",
+    gear: "Gear",
+    tech: "Tech",
+    raven: "Raven",
+};
+const colorOf = (p) => (p.member ? COLORS.ours : COLORS.theirs);
+const lines = (...parts) => parts.filter(Boolean).join("\n");
+const dots = (...parts) => parts.filter(Boolean).join(" · ");
+const fieldOf = (name, value) => (value ? [{ name, value: cut(value, 1024) }] : []);
+/** The overview: tracker values, combat readiness and what reports tell, one block each, stacked. */
+function overviewEmbed(p, matches) {
     const t = p.tracker, r = p.readiness, i = p.intel;
-    const latest = i?.squads.reduce((a, s) => (!a || (s.seen ?? "") > (a.seen ?? "") ? s : a), undefined);
     const level = t?.level ?? i?.playerLevel;
-    const head = [p.member && p.rank ? p.rank : "", level !== undefined ? `Level ${level}` : "", i?.faction ?? ""].filter(Boolean).join(" · ");
+    const head = dots(p.member && p.rank ? p.rank : "", level !== undefined ? `Level ${level}` : "", i?.faction ?? "");
     const fields = [
-        ...field("Might", val(t?.might)),
-        ...field("Place in the alliance", t?.mightPlace ? `#${t.mightPlace} of ${t.of ?? "?"}` : undefined),
-        ...field("Might, 30 days", val(t?.mightChange30, (n) => percent(n))),
-        ...field("Kills, 30 days", val(t?.kills30)),
-        ...field("Kills in battle", val(t?.battleKills)),
-        ...field("Might lost in battle", val(t?.battleMightLost)),
+        ...fieldOf("Might", dots(t?.might !== undefined && `**${short(t.might)}**`, t?.mightPlace !== undefined && `#${t.mightPlace} of ${t.of ?? "?"} in the alliance`, t?.mightChange30 !== undefined && `${percent(t.mightChange30)} in 30 days`)),
+        ...fieldOf("Fights", dots(t?.kills30 !== undefined && `Kills in 30 days **${short(t.kills30)}**`, t?.battleKills !== undefined && `in battle **${short(t.battleKills)}**`, t?.battleMightLost !== undefined && `Might lost in battle **${short(t.battleMightLost)}**`)),
     ];
     if (r?.score !== undefined) {
         const regained = r.lost && r.regained !== undefined ? `, ${percent(r.regained / r.lost, false)} back` : "";
-        fields.push(...field("Combat readiness", `**${r.score}**/100${r.bledOut ? " · bled out" : ""}`), ...field("Might peak since the battle", val(r.mightPeak)), ...field("Last battle", r.lastBattle ? `${r.lastBattle}${r.lost ? `: lost ${short(r.lost)}${regained}` : ""}` : undefined));
+        fields.push(...fieldOf("Combat readiness", lines(dots(`**${r.score}**/100`, r.bledOut && "bled out"), dots(r.mightPeak !== undefined && `Might peak since the battle ${short(r.mightPeak)}`, r.lastBattle && `last battle ${r.lastBattle}${r.lost ? `: lost ${short(r.lost)}${regained}` : ""}`), r.why && `-# ${r.why}`)));
     }
-    if (i) {
-        fields.push(...field("Best battle power", val(i.bestPower)), ...field("Top 3 squads", i.top3 !== undefined ? short(i.top3) : p.screenshot?.top3 !== undefined ? short(p.screenshot.top3) : undefined), ...field("Lineup power", val(i.lineup)), ...field("Raven", ravenText(latest, i.ravenLevel)), ...field("Tech", val(i.tech)), ...field("Curio", val(i.curio)), ...field("Soldier", val(i.soldier)), ...field("Hall of Honor", val(i.hallOfHonor)), ...field("Epigraphs", epigraphText(i.epigraphs)));
-        if (i.arena?.rank) {
-            fields.push(...field("Arena", `#${i.arena.rank}${i.arena.points ? ` · ${short(i.arena.points)} points` : ""}${i.arena.tier ? ` · ${i.arena.tier}` : ""}`));
-        }
-        if (!p.member)
-            fields.push(...field("Last seen at", i.location));
-    }
-    else if (p.screenshot?.top3 !== undefined) {
-        fields.push(...field("Top 3 squads", short(p.screenshot.top3)));
-    }
-    if (r?.why)
-        fields.push(...field("Readiness, in short", r.why, false));
+    const top3 = i?.top3 ?? p.screenshot?.top3;
+    fields.push(...fieldOf("From reports", lines(dots(i?.bestPower !== undefined && `Best battle power **${short(i.bestPower)}**`, top3 !== undefined && `Top 3 squads **${short(top3)}**`, i?.lineup !== undefined && `Lineup ${short(i.lineup)}`), dots(i?.curio !== undefined && `Curio ${short(i.curio)}`, i?.soldier !== undefined && `Soldier ${short(i.soldier)}`, i?.hallOfHonor !== undefined && `Hall of Honor ${short(i.hallOfHonor)}`), i?.arena?.rank !== undefined && dots(`Arena #${i.arena.rank}`, i.arena.points !== undefined && `${short(i.arena.points)} points`, i.arena.tier), !p.member && i?.location && `Last seen at ${i.location}`)));
     const others = matches.filter((m) => m.name !== p.name).slice(0, 8);
     if (others.length)
-        fields.push(...field("Also found", others.map((m) => `${m.name} (${sideLabel(m)})`).join(", "), false));
+        fields.push(...fieldOf("Also found", others.map((m) => `${m.name} (${sideLabel(m)})`).join(", ")));
     const sources = [
         t || r ? `Tracker ${r?.updated ?? ""}`.trim() : "",
         i?.reports ? `${i.reports} report${i.reports === 1 ? "" : "s"}, last ${i.lastSeen ?? "?"} server time` : "",
         p.screenshot?.date ? `squad screenshot ${p.screenshot.date}` : "",
     ].filter(Boolean);
-    const known = fields.length > 0;
     return {
         color: p.member ? (r?.bledOut ? COLORS.bledOut : COLORS.ours) : COLORS.theirs,
         author: { name: sideLabel(p) },
         title: p.name,
-        description: [head, known ? "" : "Nothing known yet: no tracker values, squad screenshots or reports."].filter(Boolean).join("\n") || undefined,
-        fields: fields.slice(0, 25),
+        description: lines(head, !fields.length && "Nothing known yet: no tracker values, squad screenshots or reports.") || undefined,
+        fields,
         footer: sources.length ? { text: sources.join(" · ") } : undefined,
     };
 }
@@ -201,53 +223,6 @@ export function factionBonusText(s) {
     const pct = `${s.factionPercent}%${s.factionKnown === false && (s.factionSame ?? 0) < 5 ? " or more" : ""}`;
     return `${pct} · ${s.factionMix}${might}`;
 }
-/** One squad seen in a report: its strength and the heroes' level, stars, gear and skills. */
-function squadEmbed(p, s) {
-    const rows = s.heroes.map((h) => [
-        cut(h.hero, 10),
-        h.level !== undefined ? String(h.level) : "-",
-        h.stars !== undefined ? String(h.stars) : "-",
-        gearText(h.gear, h.gearQuality),
-        (h.skills ?? "-").split("/").join(" "),
-    ]);
-    const fields = [
-        ...field("Faction bonus", factionBonusText(s), false),
-        ...field("Lineup", val(s.lineup)),
-        ...field("Raven", val(s.raven)),
-        ...field("Tech", val(s.tech)),
-        ...field("Curio", val(s.curio)),
-        ...field("Soldier", val(s.soldier)),
-        ...field("Hall of Honor", val(s.hallOfHonor)),
-        ...field("Gear", val(s.gearPower)),
-        ...field("Skills", val(s.skillPower)),
-        ...field("Troop tier", s.troopTier),
-    ];
-    return {
-        color: p.member ? COLORS.ours : COLORS.theirs,
-        title: `${s.n ? `Squad ${s.n}` : "Squad (number not shown)"}${s.power !== undefined ? ` · ${short(s.power)} battle power` : ""}`,
-        description: rows.length
-            ? `${table(["Hero", "Lv", "★", "Gear", "Skills"], rows, ["l", "r", "r", "l", "l"])}\n-# Gear and skill levels per slot; + = red gear`
-            : undefined,
-        fields: fields.slice(0, 25),
-        footer: { text: [s.seen ? `Seen ${s.seen}` : "", s.result ?? ""].filter(Boolean).join(" · ") || "Battle report" },
-    };
-}
-/** The member's own squad screenshot: each squad's Might and heroes. */
-function screenshotEmbed(p) {
-    const s = p.screenshot;
-    if (!s?.squads.length)
-        return undefined;
-    const lines = s.squads.map((q) => {
-        const heroes = q.heroes.map((h) => `${h.hero} ${h.level ?? "?"}/${h.stars ?? "?"}★`).join(", ");
-        return `**${q.squad}** · ${short(q.might)}\n${heroes || "-"}`;
-    });
-    return {
-        color: COLORS.ours,
-        title: `Squads from the screenshot${s.total !== undefined ? ` · ${short(s.total)} in all` : ""}`,
-        description: cut(lines.join("\n"), 4096),
-        footer: { text: `Screenshot of ${s.date ?? "?"} · hero level/stars` },
-    };
-}
 /** What a setup is ranked by, and its number: soldiers lost (fewer is better), damage or power of one kind. */
 function rosterScore(r) {
     if (/bait|fewest/i.test(r.setup))
@@ -258,7 +233,7 @@ function rosterScore(r) {
 }
 /**
  * The one setup of a purpose the card shows: the best among the rows ranked the same way as the first (the
- * sheet puts the main criterion first, so a bait squad never outranks the strongest lineup).
+ * sheet puts the main criterion first).
  */
 function bestOfPurpose(rows) {
     const kind = rows[0] && rosterScore(rows[0]).kind;
@@ -297,58 +272,11 @@ function heroLines(text) {
     })
         .join("\n");
 }
-/** "Annie 140 9*, Bruno 120" -> "Annie, Bruno". */
-function heroNames(text) {
-    return text ? text.split(", ").map((h) => h.replace(/(?: \d+)?(?: \d+\*)?$/, "")).join(", ") : "heroes not seen";
-}
-/** An empty inline field: after every second one it keeps a grid of two columns (Discord puts three in a row). */
-const SPACER = { name: "​", value: "​", inline: true };
-function grid(cells, columns = 2) {
-    const out = [];
-    cells.forEach((c, i) => {
-        out.push({ ...c, inline: true });
-        if (columns === 2 && i % 2 === 1 && i < cells.length - 1)
-            out.push(SPACER);
-    });
-    if (columns === 2 && cells.length % 2 === 1 && cells.length > 1)
-        out.push(SPACER);
-    return out;
+/** "Annie 140 9*, Bruno 120" -> ["Annie", "Bruno"]. */
+export function heroNames(text) {
+    return text ? text.split(", ").map((h) => h.replace(/(?: \d+)?(?: \d+\*)?$/, "").trim()).filter(Boolean) : [];
 }
 const groupOf = (rows, group) => rows.filter((r) => r.group === group);
-/**
- * The everyday squads of the player (Squad Roster of the vault) in a grid: one cell per usual squad with its
- * heroes, then the latest upgrades as shoutouts, then per squad what it had before.
- */
-export function rosterEmbed(p) {
-    const rows = p.intel?.roster ?? [];
-    if (!rows.length)
-        return undefined;
-    const usual = groupOf(rows, "Usual squads").map((r) => ({
-        name: `${r.setup} · ${rosterValue(r)}`,
-        value: cut(`${heroLines(r.heroes)}\n-# ${[r.bonus ? `${r.bonus} bonus` : "", r.seen ? `seen ${dayMonth(r.seen)}` : ""].filter(Boolean).join(" · ") || "​"}`, 1024),
-    }));
-    const ups = groupOf(rows, "Recent upgrades").map((r) => `↑ **${r.setup}** · ${(r.note ?? "upgraded").replace(/ -> /g, " → ")}${r.seen ? ` · ${dayMonth(r.seen)}` : ""}`);
-    const before = new Map();
-    for (const r of groupOf(rows, "Older variations")) {
-        const squad = r.setup.replace(/, earlier \d+$/, "");
-        const lines = before.get(squad) ?? [];
-        lines.push(`**${rosterValue(r)}** ${r.note || heroNames(r.heroes)}${r.seen ? `\n-# last seen ${dayMonth(r.seen)}` : ""}`);
-        before.set(squad, lines);
-    }
-    const fields = [
-        ...grid(usual),
-        ...field("Recent upgrades", ups.join("\n"), false),
-        ...grid([...before].map(([squad, lines]) => ({ name: `${squad} before`, value: cut(lines.join("\n"), 1024) })), 3),
-    ];
-    return {
-        color: p.member ? COLORS.ours : COLORS.theirs,
-        title: "Squads",
-        description: "-# The four squads fielded most outside events, no hero in two of them. Most used first.",
-        fields: fields.slice(0, 25),
-    };
-}
-/** Purposes of the Top Setups tab the card leaves out: an Undead Siege needs no squads of its own there. */
-const SETUPS_NOT_ON_CARD = new Set(["Undead Siege"]);
 /** Rows grouped by `keyOf`, in the order they come. */
 function groupBy(rows, keyOf) {
     const out = new Map();
@@ -356,65 +284,185 @@ function groupBy(rows, keyOf) {
         out.set(keyOf(r), [...(out.get(keyOf(r)) ?? []), r]);
     return out;
 }
+/** The player's usual squads, in order, as hero names (the squad editor works on these). */
+export function usualSquads(p) {
+    const rows = groupOf(p.intel?.roster ?? [], "Usual squads");
+    if (rows.length)
+        return rows.map((r) => heroNames(r.heroes));
+    return (p.screenshot?.squads ?? []).map((q) => q.heroes.map((h) => h.hero));
+}
+/** Every hero the sheets know the player has: the squads' heroes first, then the others by level. */
+export function heroPool(p) {
+    const out = new Map();
+    const known = new Map((p.intel?.heroes ?? []).map((h) => [h.hero.toLowerCase(), h]));
+    for (const name of usualSquads(p).flat())
+        out.set(name.toLowerCase(), known.get(name.toLowerCase()) ?? { hero: name });
+    [...known.values()]
+        .sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || a.hero.localeCompare(b.hero))
+        .forEach((h) => out.set(h.hero.toLowerCase(), out.get(h.hero.toLowerCase()) ?? h));
+    return [...out.values()];
+}
+/** The everyday squads, stacked: each with its heroes, then the latest upgrades as shoutouts. */
+function squadsEmbed(p) {
+    const rows = p.intel?.roster ?? [];
+    const usual = groupOf(rows, "Usual squads");
+    const setBy = usual.map((r) => /^Set by ([^;(]+)/.exec(r.note ?? "")?.[1]?.trim()).find(Boolean);
+    const fields = usual.map((r) => ({
+        name: dots(r.setup, rosterValue(r) !== "-" && rosterValue(r), r.bonus && `${r.bonus} bonus`),
+        value: cut(heroLines(r.heroes), 1024),
+    }));
+    if (!usual.length) {
+        for (const q of p.screenshot?.squads ?? []) {
+            fields.push({
+                name: dots(`Squad ${q.squad}`, q.might !== undefined && `${short(q.might)} Might`),
+                value: cut(q.heroes.map((h) => dots(h.hero, h.level !== undefined && `Lv ${h.level}`, h.stars !== undefined && `${h.stars}★`)).join("\n") || "-", 1024),
+            });
+        }
+    }
+    const ups = groupOf(rows, "Recent upgrades").map((r) => `↑ **${r.setup}** · ${(r.note ?? "upgraded").replace(/ -> /g, " → ")}${r.seen ? ` · ${dayMonth(r.seen)}` : ""}`);
+    fields.push(...fieldOf("Recent upgrades", ups.join("\n")));
+    const about = usual.length
+        ? setBy
+            ? `-# As ${setBy} set them, until a newer report shows a squad changed.`
+            : "-# The four squads fielded most outside events, no hero in two of them. Most used first."
+        : `-# From the squad screenshot${p.screenshot?.date ? ` of ${p.screenshot.date}` : ""}.`;
+    return { color: colorOf(p), title: `${p.name} · Squads`, description: about, fields: fields.slice(0, 25) };
+}
+/** Purposes of the Top Setups tab the card leaves out: an Undead Siege needs no squads of its own there. */
+const SETUPS_NOT_ON_CARD = new Set(["Undead Siege"]);
 /**
- * The lineups that did best per purpose (Top Setups of the vault), kept apart from the everyday squads: a grid
- * with one cell per purpose and the one lineup that did best there (bestOfPurpose). The Demon King Blight gets
- * one per form; forms where the same heroes did best share a cell.
+ * The lineups that did best per purpose (Top Setups of the vault), kept apart from the everyday squads: the one
+ * that did best for each purpose (bestOfPurpose), one per form of the Demon King Blight. A lineup that is the
+ * best for several purposes is shown once, with each of them.
  */
-export function setupsEmbed(p) {
+function lineupsEmbed(p) {
     const rows = (p.intel?.setups ?? []).filter((r) => !SETUPS_NOT_ON_CARD.has(r.group));
-    if (!rows.length)
-        return undefined;
     const label = (r) => r.setup.replace(/ \d+$/, "");
     // "Fewest losses" and "Most damage" only repeat the value: the note says where instead (or nothing)
     const what = (r) => /^(fewest losses|most damage)$/i.test(label(r)) ? (r.note ?? "").replace(/^\w/, (c) => c.toLowerCase()) : label(r);
-    const cells = [];
-    for (const [name, list] of groupBy(rows, (r) => r.group)) {
-        const best = (name === "Demon King" ? [...groupBy(list, label).values()] : [list])
-            .map(bestOfPurpose)
-            .filter((r) => !!r);
-        // the same heroes best against several forms: one cell that lists each form
-        for (const same of groupBy(best, (r) => r.heroes || `unseen ${label(r)}`).values()) {
-            const lines = same.map((r) => `**${rosterValue(r)}** ${what(r)}`.trim()).join("\n");
-            cells.push({ name, value: cut(`${lines}\n${heroLines(same[0].heroes)}`, 1024) });
+    const best = [];
+    for (const [group, list] of groupBy(rows, (r) => r.group)) {
+        for (const part of group === "Demon King" ? groupBy(list, label).values() : [list]) {
+            const r = bestOfPurpose(part);
+            if (r)
+                best.push(r);
         }
     }
-    if (!cells.length)
-        return undefined;
+    const fields = [];
+    for (const same of groupBy(best, (r) => r.heroes || `unseen ${r.group} ${label(r)}`).values()) {
+        const groups = [...new Set(same.map((r) => r.group))];
+        const text = same.map((r) => `${groups.length > 1 ? `${r.group}: ` : ""}**${rosterValue(r)}** ${what(r)}`.trim());
+        fields.push({ name: groups.join(" · "), value: cut(`${text.join("\n")}\n${heroLines(same[0].heroes)}`, 1024) });
+    }
     return {
-        color: p.member ? COLORS.ours : COLORS.theirs,
-        title: "Top setups",
+        color: colorOf(p),
+        title: `${p.name} · Event Lineups`,
         description: "-# The lineup that did best for each purpose or event, compared only with lineups of the same kind.",
-        fields: grid(cells, 3).slice(0, 25),
+        fields: fields.slice(0, 25),
     };
 }
-/** All embeds of a card, within Discord's limits (10 embeds, 6000 characters in one message). */
+const GEAR_SLOTS = ["Sword", "Armor", "Gloves", "Boots"];
+/** "60/30/40/40" with quality and stars -> "Sword 60 red 3★ · Armor 30 orange ..." (slots never read left out). */
+export function gearPieces(h) {
+    const level = (h.gear ?? "").split("/"), quality = (h.gearQuality ?? "").split("/"), stars = (h.gearStars ?? "").split("/");
+    return GEAR_SLOTS.map((slot, i) => {
+        const q = (quality[i] ?? "").trim();
+        const parts = [level[i]?.trim(), q && !/grey|gray/i.test(q) ? q : "", Number(stars[i]) > 0 ? `${Number(stars[i])}★` : ""].filter(Boolean);
+        return parts.length ? `${slot} ${parts.join(" ")}` : "";
+    })
+        .filter(Boolean)
+        .join(" · ");
+}
+/** The gear of each hero as read from battle reports: per usual squad, then the other heroes. */
+function gearEmbed(p) {
+    const heroes = new Map((p.intel?.heroes ?? []).map((h) => [h.hero.toLowerCase(), h]));
+    const line = (name) => {
+        const h = heroes.get(name.toLowerCase());
+        const pieces = h ? gearPieces(h) : "";
+        return pieces ? `**${h.hero}**${h.level !== undefined ? ` · Lv ${h.level}` : ""}\n${pieces}` : "";
+    };
+    const fields = [];
+    const inSquads = new Set();
+    usualSquads(p).forEach((names, i) => {
+        names.forEach((n) => inSquads.add(n.toLowerCase()));
+        fields.push(...fieldOf(`Squad ${i + 1}`, names.map(line).filter(Boolean).join("\n")));
+    });
+    const others = [...heroes.values()].filter((h) => !inSquads.has(h.hero.toLowerCase())).map((h) => line(h.hero)).filter(Boolean);
+    fields.push(...fieldOf("Other heroes", others.slice(0, 8).join("\n")));
+    const seen = [...heroes.values()].map((h) => h.seen ?? "").sort().pop();
+    return {
+        color: colorOf(p),
+        title: `${p.name} · Gear`,
+        description: "-# Each piece as read from battle reports: level, frame colour and stars.",
+        fields: fields.slice(0, 25),
+        footer: seen ? { text: `Latest report with gear: ${seen}` } : undefined,
+    };
+}
+/** The research trees: completed, strong points and where there is most to gain. */
+function techEmbed(p) {
+    const trees = p.intel?.techTrees ?? [];
+    const list = (xs) => xs.map((t) => `${t.tree} ${t.percent}%`).join(" · ");
+    const done = trees.filter((t) => t.percent >= 100);
+    const strong = trees.filter((t) => t.percent >= 60 && t.percent < 100).sort((a, b) => b.percent - a.percent);
+    const weak = trees.filter((t) => t.percent < 60).sort((a, b) => a.percent - b.percent);
+    const seen = trees.map((t) => t.seen ?? "").sort().pop();
+    return {
+        color: colorOf(p),
+        title: `${p.name} · Tech`,
+        description: p.intel?.tech !== undefined ? `Tech power **${short(p.intel.tech)}**` : undefined,
+        fields: [
+            ...fieldOf("Completed", done.map((t) => t.tree).join(" · ")),
+            ...fieldOf("Strong points", list(strong)),
+            ...fieldOf("Room to improve", list(weak)),
+        ],
+        footer: seen ? { text: `Tech window of ${seen}` } : undefined,
+    };
+}
+/** The Raven with its skill, epigraphs and gear. */
+function ravenEmbed(p) {
+    const i = p.intel, r = i?.ravenInfo;
+    const star = (n) => (n !== undefined ? ` ${n}★` : "");
+    const gear = (r?.gear ?? "").split("/").filter(Boolean);
+    const fields = [
+        ...fieldOf("Raven", lines(dots((r?.power ?? i?.raven) !== undefined && `Power **${short(r?.power ?? i?.raven)}**`, r?.level !== undefined ? `Lv ${r.level}${star(r.stars)}` : i?.ravenLevel?.replace(/(\d)\*/g, "$1★"), r?.skillLevel !== undefined && `skill Lv ${r.skillLevel}${star(r.skillStars)}`), dots(r?.evolve !== undefined && `Evolve level ${r.evolve}`, r?.epigraphStar !== undefined && `Epigraph star ${r.epigraphStar}`))),
+        ...fieldOf("Epigraphs", epigraphText(r?.epigraphs ?? i?.epigraphs) ?? ""),
+        ...fieldOf("Raven gear", gear.length ? `Lv ${gear.slice(0, 4).join(" · ")}${gear.length > 4 ? `\nLv ${gear.slice(4).join(" · ")}` : ""}` : ""),
+        ...fieldOf("Boost to every hero", dots(r?.heroAtk !== undefined && `ATK ${short(r.heroAtk)}`, r?.heroDef !== undefined && `DEF ${short(r.heroDef)}`, r?.heroHp !== undefined && `HP ${short(r.heroHp)}`)),
+    ];
+    return { color: colorOf(p), title: `${p.name} · Raven`, fields, footer: r?.seen ? { text: `As seen ${r.seen}` } : undefined };
+}
+/** Whether a page has anything to show (its button is greyed out otherwise). */
+export function pageAvailable(p, page) {
+    const i = p.intel;
+    switch (page) {
+        case "overview":
+            return true;
+        case "squads":
+            return usualSquads(p).length > 0;
+        case "lineups":
+            return (i?.setups ?? []).some((r) => !SETUPS_NOT_ON_CARD.has(r.group));
+        case "gear":
+            return (i?.heroes ?? []).some((h) => gearPieces(h));
+        case "tech":
+            return (i?.techTrees ?? []).length > 0;
+        case "raven":
+            return !!(i?.ravenInfo && Object.keys(i.ravenInfo).length) || i?.raven !== undefined || !!i?.ravenLevel || !!i?.epigraphs;
+    }
+}
+/** The embed of one page of the card. */
+export function cardPage(answer, page) {
+    const p = answer.player;
+    if (!p)
+        return [];
+    const build = { overview: () => overviewEmbed(p, answer.matches), squads: squadsEmbed, lineups: lineupsEmbed, gear: gearEmbed, tech: techEmbed, raven: ravenEmbed };
+    return [page === "overview" ? overviewEmbed(p, answer.matches) : build[page](p)];
+}
+/** The overview with the squads below it, for cards without buttons (/tracker). */
 export function cardEmbeds(answer) {
     const p = answer.player;
     if (!p)
         return [];
-    const list = [profileEmbed(p, answer.matches)];
-    const roster = rosterEmbed(p);
-    if (roster)
-        list.push(roster);
-    const setups = setupsEmbed(p);
-    if (setups)
-        list.push(setups);
-    const shot = screenshotEmbed(p);
-    if (shot)
-        list.push(shot);
-    for (const s of p.intel?.squads.slice(0, 4) ?? [])
-        list.push(squadEmbed(p, s));
-    const out = [];
-    let size = 0;
-    for (const e of list) {
-        const n = embedText(e);
-        if (out.length && (size + n > 5800 || out.length >= 10))
-            continue; // a later, smaller one may still fit
-        out.push(e);
-        size += n;
-    }
-    return out;
+    return [overviewEmbed(p, answer.matches), ...(pageAvailable(p, "squads") ? [squadsEmbed(p)] : [])];
 }
 /** The characters Discord counts against its 6000 per message: title, description, fields, footer, author. */
 export function embedText(e) {

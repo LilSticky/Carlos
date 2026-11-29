@@ -47,12 +47,17 @@ export const MEMBER_HELP = [
         name: "player",
         sheet: "stats",
         summary: "A player's combat card",
-        details: "Shows the combat card of a player: Might, readiness, squads, heroes, gear and what battle reports showed. Works " +
-            "for our members and for players of other alliances seen in reports. Type part of the name and pick from the " +
-            "suggestions. Everyone in the channel sees the card; it never shows AD scores or donations.",
+        details: "Shows the combat card of a player: Might, readiness and what battle reports showed. The buttons below it open " +
+            "the rest: Squads (the four usual squads and their latest upgrades), Event Lineups (the lineup that did best for " +
+            "each purpose or event), Gear (each hero's gear from reports), Tech (research trees) and Raven (with epigraphs). " +
+            "Under Squads, Change squads lets you put your own squads in the right order or swap a hero, if the reports got " +
+            "them wrong; R4 and R5 can do it for anyone. Works for our members and for players of other alliances seen in " +
+            "reports. Type part of the name and pick from the suggestions. Everyone in the channel sees the card; it never " +
+            "shows AD scores or donations.",
         examples: [
             ["/player name: Sam", "Sam's combat card."],
             ["/player name: sa", "Pick from the names that contain \"sa\"."],
+            ["Squads, then Change squads", "Move a squad up, or swap a hero for another of your heroes."],
         ],
     },
     {

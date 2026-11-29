@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, Events, GatewayIntentBits, MessageFlags, REST, Routes, StringSelectMenuBuilder, } from "discord.js";
-import { cardEmbeds, readCard, sideLabel } from "../cards/card.js";
+import { sideLabel } from "../cards/card.js";
+import { CARD_MENU, cardMessage, fetchCard as fetchPlayerCard, isPlayerCardComponent, playerCardComponent } from "./player-card.js";
 import { suggestPeople } from "../cards/people.js";
 import { scheduleEmbed } from "../cards/schedule.js";
 import { readStats, statsEmbeds } from "../cards/stats.js";
@@ -61,6 +62,9 @@ export async function connect(w) {
             return;
         if (interaction.isAutocomplete())
             void autocomplete(interaction, w);
+        else if ((interaction.isButton() || interaction.isStringSelectMenu()) && isPlayerCardComponent(interaction.customId)) {
+            void playerCardComponent(interaction, cardDeps(w)).catch((e) => w.log(`Player card failed: ${String(e)}`));
+        }
         else if (interaction.isStringSelectMenu() && interaction.customId === CARD_MENU) {
             void pickCard(interaction, w).catch((e) => w.log(`Card menu failed: ${String(e)}`));
         }
@@ -371,35 +375,12 @@ async function retrace(interaction, w) {
         allowedMentions: NO_PINGS,
     });
 }
-const CARD_MENU = "card";
+/** What the card's buttons need from the wiring. */
+function cardDeps(w) {
+    return { callSheet: w.callSheet, isOfficer: w.isOfficer, memberOf: (id) => w.iam.links.memberOf(id), log: w.log };
+}
 /** Asks Alliance Statistics for a card; the error text when it cannot. */
-async function fetchCard(query, w) {
-    try {
-        const card = readCard(await w.callSheet("stats", "card", { query }));
-        if (card)
-            return card;
-        w.log("/player: Alliance Statistics sent a card Carlos cannot read.");
-        return "The sheet sent an answer Carlos cannot read.";
-    }
-    catch (e) {
-        if (e instanceof SheetError && e.setup)
-            w.log(`/player: ${e.message}`);
-        return e instanceof SheetError ? e.message : "Something went wrong. Please try again.";
-    }
-}
-/** The card's embeds, and a menu to switch to the other matches (only on the asker's own copy). */
-function cardMessage(card, withMenu) {
-    const others = card.matches.filter((m) => m.name !== card.player?.name).slice(0, 25);
-    const components = withMenu && others.length
-        ? [
-            new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
-                .setCustomId(CARD_MENU)
-                .setPlaceholder(`${others.length} more found: show another`)
-                .addOptions(others.map((m) => ({ label: m.name.slice(0, 100), value: m.name.slice(0, 100), description: sideLabel(m).slice(0, 100) })))),
-        ]
-        : [];
-    return { embeds: cardEmbeds(card), components };
-}
+const fetchCard = (query, w) => fetchPlayerCard(query, cardDeps(w));
 /** /player: the combat card of a member or of a player seen in reports, for everyone in the channel. */
 async function player(interaction, w) {
     const query = interaction.options.getString("name", true).trim();
@@ -412,7 +393,7 @@ async function player(interaction, w) {
         await fail(interaction, `No player found for **${query}**: not on the member list and not seen in any report.`);
         return;
     }
-    await interaction.editReply({ ...cardMessage(card, true), allowedMentions: NO_PINGS });
+    await interaction.editReply({ ...cardMessage(card, "overview", true), allowedMentions: NO_PINGS });
 }
 /**
  * The menu under a card: the one who asked for the card switches it in place; anyone else gets the picked card
@@ -433,7 +414,7 @@ async function pickCard(interaction, w) {
             await interaction.editReply(content);
         return;
     }
-    await interaction.editReply({ ...cardMessage(card, true), allowedMentions: NO_PINGS });
+    await interaction.editReply({ ...cardMessage(card, "overview", true), allowedMentions: NO_PINGS });
 }
 /** The member menu under an /alliance card (the id it had when /whois existed, so older cards still work). */
 const ALLIANCE_ROSTER = "whois:roster";
