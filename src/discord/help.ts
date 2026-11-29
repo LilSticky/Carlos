@@ -77,12 +77,16 @@ export const MEMBER_HELP: readonly HelpEntry[] = [
     summary: "A player's combat card",
     details:
       "Shows the combat card of a player: Might, readiness and what battle reports showed. The buttons below it open " +
-      "the rest: Squads (the four usual squads and their latest upgrades), Event Lineups (the lineup that did best for " +
-      "each purpose or event), Gear (each hero's gear from reports), Tech (research trees) and Raven (with epigraphs). " +
-      "Under Squads, Change squads lets you put your own squads in the right order or swap a hero, if the reports got " +
-      "them wrong; R4 and R5 can do it for anyone. Works for our members and for players of other alliances seen in " +
-      "reports. Type part of the name and pick from the suggestions. Everyone in the channel sees the card; it never " +
-      "shows AD scores or donations.",
+      "the other pages: Squads (the four usual squads and their latest upgrades), Event Lineups (the lineup that did " +
+      "best for each purpose or event), Gear (each hero's gear pieces with level, colour and stars), Tech (the research " +
+      "trees, from Tech windows opened in battle reports) and Raven (its skill, epigraphs and gear). Press **Overview** " +
+      "to go back. Only you turn the pages of a card you asked for; anyone else who presses a button gets that page " +
+      "just for them.\n\n" +
+      "Did the reports get your squads wrong? Under Squads, press **Change squads**: move a squad up with its arrow " +
+      "button, or pick a hero to **Take out** and one to **Put in**, then press **Swap** (or **Cancel**). Your squads " +
+      "stay like that until a newer report shows one of them changed. R4 and R5 can do it for anyone.\n\n" +
+      "Works for our members and for players of other alliances seen in reports. Type part of the name and pick from " +
+      "the suggestions. Everyone in the channel sees the card; it never shows AD scores or donations.",
     examples: [
       ["/player name: Sam", "Sam's combat card."],
       ["/player name: sa", "Pick from the names that contain \"sa\"."],
@@ -112,7 +116,7 @@ export const MEMBER_HELP: readonly HelpEntry[] = [
     details:
       "Looks an alliance up on the Last Asylum Tracker: Might, level, leader and its members by rank. Give the tag or " +
       "the complete name; without a Kingdom Carlos looks in ours. Pick a member from the menu under the card to see " +
-      "their player card, only for you. Everyone in the channel sees the alliance card.",
+      "their **/tracker** card, only for you. Everyone in the channel sees the alliance card.",
     examples: [
       ["/alliance search: ABC", "The alliance [ABC] in our Kingdom."],
       ["/alliance search: ABC kingdom: 101", "The alliance [ABC] in Kingdom 101."],
