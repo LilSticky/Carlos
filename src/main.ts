@@ -18,10 +18,7 @@ import { QuestStore } from "./storage/quest-store.js";
 import { questCards, type QuestDeps } from "./discord/quest-board.js";
 import { readKvkNext } from "./kvk/kvk.js";
 import { serverClock } from "./scores/days.js";
-import { VideoStore } from "./storage/video-store.js";
 import { RankStore } from "./storage/rank-store.js";
-import type { RecordingKind } from "./sheet/sheet.js";
-import { MAX_VIDEO_BYTES } from "./recordings/recording.js";
 import { download, toJpeg } from "./uploads/jpeg.js";
 import { MAX_FILE_BYTES } from "./uploads/upload.js";
 
@@ -52,12 +49,6 @@ const callSheet: CallSheet = async (key, action, args) => {
 const people = new PeopleList(async () => (config.sheets.stats ? readPeople(await callSheet("stats", "people", {})) : []), () => Date.now());
 void people.refresh().catch((e: unknown) => log(`Player list not loaded: ${String(e)}`));
 
-// the kinds a recording can show change only when Alliance Members is deployed again
-let kindsCache: { kinds: RecordingKind[]; at: number } | undefined;
-const recordingKinds = async () => {
-  if (!kindsCache || Date.now() - kindsCache.at > 10 * 60_000) kindsCache = { kinds: await sheet.kinds(), at: Date.now() };
-  return kindsCache.kinds;
-};
 const officerOfId = (id: string) => isOfficer(id, { memberOf: (d) => links.memberOf(d), officers: () => officerList.names() });
 
 // the repeating Intel Quest cards (combat readiness check) go out with the KvK vote card on the day it is posted
@@ -94,24 +85,6 @@ const client = await connect({
   },
   callSheet,
   isOfficer: officerOfId,
-  ...(config.videoChannelId
-    ? {
-        video: {
-          channelId: config.videoChannelId,
-          recording: {
-            memberOf: (id: string) => links.memberOf(id),
-            officers: () => officerList.names(),
-            download: (a: { url: string }) => download(a.url, MAX_VIDEO_BYTES, globalThis.fetch, 600_000),
-            sheet,
-          },
-          kinds: recordingKinds,
-          store: new VideoStore(db),
-          isOfficer: officerOfId,
-          now: () => new Date(),
-          log,
-        },
-      }
-    : {}),
   ...(config.sheets.siege
     ? {
         siege: {

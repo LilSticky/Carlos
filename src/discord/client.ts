@@ -54,7 +54,6 @@ import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, t
 import { syncGuide, type GuideDeps } from "./guide-forum.js";
 import { startScoresBoard, type ScoresDeps } from "./scores-board.js";
 import { startRankWatch, type RankWatchDeps } from "./rank-watch.js";
-import { catchUpVideos, VIDEO_MENU, videoMenu, videoPost, type VideoDeps } from "./video-inbox.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 
 /** Littlegrayfoxy's /fuckoff: while Carlos sulks, Littlegrayfoxy's commands get a snub instead of an answer. */
@@ -79,8 +78,6 @@ export interface Wiring {
   readonly daily?: DailyDeps;
   /** The post for a repeating Intel Quest on each of its days, in the announcement channel. */
   readonly quests?: QuestDeps;
-  /** The video inbox: ranking recordings of R4 and R5; only with VIDEO_CHANNEL_ID. */
-  readonly video?: VideoDeps;
   /** The guide forum: posts explaining Carlos, edited when they change; only with GUIDE_FORUM_ID. */
   readonly guide?: GuideDeps;
   /** The intel scoreboard post in the guide forum, kept up to date; only with GUIDE_FORUM_ID. */
@@ -113,7 +110,6 @@ export async function connect(w: Wiring): Promise<Client> {
     if (w.guide) void syncGuide(ready, w.guide).catch((e: unknown) => w.log(`Guide forum not updated: ${String(e)}`));
     if (w.scores) startScoresBoard(ready, w.scores);
     if (w.ranks) startRankWatch(ready, w.ranks);
-    if (w.video) void catchUpVideos(ready, w.video).catch((e: unknown) => w.log(`Video inbox catch-up failed: ${String(e)}`));
   });
 
   client.on(Events.InteractionCreate, (interaction) => {
@@ -129,8 +125,6 @@ export async function connect(w: Wiring): Promise<Client> {
       void updateTracker(interaction, w).catch((e: unknown) => w.log(`Tracker update failed: ${String(e)}`));
     } else if (interaction.isStringSelectMenu() && interaction.customId === FARM_MENU) {
       void pickFarm(interaction, w).catch((e: unknown) => w.log(`Farm menu failed: ${String(e)}`));
-    } else if (interaction.isStringSelectMenu() && interaction.customId.startsWith(VIDEO_MENU) && w.video) {
-      void videoMenu(interaction, w.video).catch((e: unknown) => w.log(`Video menu failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(RETRACE)) {
       void retrace(interaction, w).catch((e: unknown) => w.log(`Retrace failed: ${String(e)}`));
     } else if (interaction.isButton() && isKvkButton(interaction.customId) && w.kvk) {
@@ -150,10 +144,6 @@ export async function connect(w: Wiring): Promise<Client> {
   });
 
   client.on(Events.MessageCreate, (message) => {
-    if (w.video && !message.author.bot && message.guildId === w.config.guildId && message.channelId === w.video.channelId) {
-      if (message.attachments.size) void videoPost(message, w.video).catch((e: unknown) => w.log(`Video ${message.id} failed: ${String(e)}`));
-      return;
-    }
     if (message.author.bot || message.guildId !== w.config.guildId || message.channelId !== w.config.uploadChannelId) return;
     if (!message.attachments.size) return;
     void upload(message, w).catch((e: unknown) => w.log(`Upload ${message.id} failed: ${String(e)}`));

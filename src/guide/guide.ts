@@ -6,7 +6,7 @@ import { memberHelp, type HelpEntry } from "../discord/help.js";
  * The guide forum: a start post, one post per channel Carlos posts in by himself (the announcement channel, the upload
  * channel) and one per public command. Carlos posts them in
  * GUIDE_FORUM_ID and edits them whenever this file, the /help texts or an example picture changes, so the forum stays
- * in step with what Carlos can do. Officer features (/lead, the video inbox) are not explained here.
+ * in step with what Carlos can do. Officer features (/lead) are not explained here.
  *
  * Keep it current: a new member command shows up by itself (its /help entry), a new screenshot kind of Alliance Members
  * (REPORT_PROMPT in members/Inbox.js) needs an entry in SCREENSHOT_KINDS, and the test fails for a command no post explains.

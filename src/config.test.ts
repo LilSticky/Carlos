@@ -35,10 +35,6 @@ describe("readConfig", () => {
     expect(() => readConfig({ ...good, EVENTS_URL: "https://example.com" })).toThrow(/EVENTS_URL must be the \/exec link/);
   });
 
-  it("keeps the video channel when set", () => {
-    expect(readConfig({ ...good, VIDEO_CHANNEL_ID: "423456789012345678" }).videoChannelId).toBe("423456789012345678");
-    expect(readConfig(good).videoChannelId).toBeUndefined();
-  });
 
   it("names every missing or wrong setting, without its value", () => {
     let error: unknown;

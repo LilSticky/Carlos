@@ -42,9 +42,8 @@ with everything else.
 | `/faq topic` | A reference text to read, only to the asker: the driver guide or the house rules | Coachman `guide`, `rules` |
 | `/help [command]` | These commands in plain words; officers also see the `/lead` part. With a command: how it works, with examples (the same as that command's `help: True`) | none |
 
-Screenshots in the upload channel stay as they are; they need no command. Neither do the R4 and R5 ranking
-recordings in the video inbox (`VIDEO_CHANNEL_ID`): Carlos sends them to the Upload Inbox (Members `kinds`,
-`recording`, `part`) and asks with a menu which ranking a video shows when the post does not say.
+Screenshots in the upload channel stay as they are; they need no command. Rankings come from the overlay app,
+not from Discord.
 
 ## Leadership: `/lead`
 
