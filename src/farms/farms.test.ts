@@ -78,6 +78,11 @@ describe("farmOptions", () => {
     const many = Array.from({ length: 30 }, (_, i) => ({ ...luzia, key: `k${i}` }));
     expect(farmOptions({ farms: many, cooldownHours: 8 })).toHaveLength(25);
   });
+
+  it("offers each key once, since Discord refuses repeated option values", () => {
+    const twice = farmOptions({ farms: [luzia, { ...luzia, total: 1 }], cooldownHours: 8 });
+    expect(twice.map((o) => o.value)).toEqual(["330|luzia1"]);
+  });
 });
 
 describe("farmCard", () => {

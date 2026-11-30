@@ -143,10 +143,16 @@ export function farmsText(list: FarmList, shown = FARMS_SHOWN): string {
   );
 }
 
-/** The options of the menu: the ready farms, richest first. */
+/** The options of the menu: the ready farms, richest first, each key once (Discord refuses repeated values). */
 export function farmOptions(list: FarmList): { label: string; value: string; description: string }[] {
+  const seen = new Set<string>();
   return list.farms
-    .filter((f) => f.status === "Ready")
+    .filter((f) => {
+      const value = f.key.slice(0, 100);
+      if (f.status !== "Ready" || seen.has(value)) return false;
+      seen.add(value);
+      return true;
+    })
     .slice(0, MENU_MAX)
     .map((f) => ({
       label: `${f.player} · ${short(f.total)}`.slice(0, 100),
