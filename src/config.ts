@@ -22,6 +22,8 @@ export interface Config {
    * the follow-ups (siege plan, KvK Readiness card). Invitations and announcements tag @here there.
    */
   readonly announceChannelId: string;
+  /** The logs channel: every log line and every command, button and upload, for the officers to follow. */
+  readonly logChannelId: string;
   /** The forum channel where Carlos keeps the guide posts up to date; without it there is no guide. */
   readonly guideForumId?: string;
 }
@@ -60,6 +62,7 @@ const schema = z.object({
   SIEGE_URL: execLink.optional(),
   // the alliance's announcement channel; SIEGE_CHANNEL_ID (the old siege channel) is no longer read
   ANNOUNCE_CHANNEL_ID: snowflake.default("1575230778902716446"),
+  LOG_CHANNEL_ID: snowflake.default("1577065040572579870"),
   GUIDE_FORUM_ID: snowflake.optional(),
 });
 
@@ -89,6 +92,7 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>): C
     dataDir: e.DATA_DIR,
     sheets: { ...sheets, members: e.MEMBERS_URL },
     announceChannelId: e.ANNOUNCE_CHANNEL_ID,
+    logChannelId: e.LOG_CHANNEL_ID,
     ...(e.GUIDE_FORUM_ID ? { guideForumId: e.GUIDE_FORUM_ID } : {}),
   };
 }

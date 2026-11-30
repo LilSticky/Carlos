@@ -21,6 +21,7 @@ describe("readConfig", () => {
       dataDir: "data",
       sheets: { members: "https://script.google.com/macros/s/AKfy-abc_123/exec" },
       announceChannelId: "1575230778902716446",
+      logChannelId: "1577065040572579870",
     });
   });
 

@@ -65,6 +65,10 @@ Every sheet has its own web app, and Carlos sends `{ secret, action, ... }` to i
   linked with /iam. Once a day; a restart does not post it again.
 - All invitation cards, votes and `/lead post` announcements go to the announcement channel (`ANNOUNCE_CHANNEL_ID`)
   with `@here`. Carlos needs the permission *Mention @everyone, @here and All Roles* there.
+- **The logs channel** (`LOG_CHANNEL_ID`, default `1577065040572579870`): everything Carlos logs (start, posts, sheet
+  errors, failures) plus one line per command, button, menu choice and upload, with the user's name and ID. Lines are
+  batched every 5 seconds into code blocks without pings (`src/discord/log-channel.ts`); the console log stays as it is.
+  Carlos needs *View Channel* and *Send Messages* there; without them he logs to the console only and says so once.
 
 Each web app answers `{ ok, ... }` and only to a request that carries its `BOT_SECRET` script property. That
 is the same text in every sheet, and Carlos's `SHEET_SECRET`. The sheets build every text themselves; Carlos
