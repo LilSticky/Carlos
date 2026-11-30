@@ -122,7 +122,7 @@ export async function connect(w) {
 async function autocomplete(interaction, w) {
     // Discord gives 3 seconds: answer from the cached list and refresh it in the background
     const typed = String(interaction.options.getFocused());
-    if (interaction.commandName === "player") {
+    if (interaction.commandName === "lead" && interaction.options.getSubcommand(false) === "player") {
         await interaction.respond(suggestPeople(w.people.peek(), typed)).catch(() => undefined);
         return;
     }
@@ -177,7 +177,7 @@ async function fuckoff(interaction, w) {
     }, SULK_MS).unref();
 }
 /** Commands whose answer only the asker sees: linking, private screenshots, overlay keys and leadership. */
-const PRIVATE_COMMANDS = new Set(["iam", "whisper", "overlay", "faq", "lead"]);
+const PRIVATE_COMMANDS = new Set(["iam", "whisper", "overlay", "player", "faq", "lead"]);
 /**
  * Shows an error or refusal only to the asker. A public answer's placeholder is removed first, so the channel
  * never keeps a failed command.
@@ -283,6 +283,9 @@ async function lead(interaction, w) {
     else if (sub === "stats") {
         await stats(interaction, w);
     }
+    else if (sub === "player") {
+        await showCard(interaction, interaction.options.getString("name", true).trim(), true, w);
+    }
     else if (sub === "siege" && w.siege) {
         await siegeNow(interaction, w.siege);
     }
@@ -384,19 +387,33 @@ function cardDeps(w) {
 }
 /** Asks Alliance Statistics for a card; the error text when it cannot. */
 const fetchCard = (query, w) => fetchPlayerCard(query, cardDeps(w), false);
-/** /player: the combat card of a member or of a player seen in reports, for everyone in the channel. */
+/** /player: the asker's own combat card, under the name linked with /iam, only to them. */
 async function player(interaction, w) {
-    const query = interaction.options.getString("name", true).trim();
+    const member = w.upload.memberOf(interaction.user.id);
+    if (!member) {
+        await interaction.editReply("Carlos does not know who you are in the game yet. Tell him once with **/iam**, then try again.");
+        return;
+    }
+    await showCard(interaction, member, false, w);
+}
+/**
+ * Shows a combat card privately. /player asks for the asker's own name and takes only that player; /lead player
+ * (`search`) takes the best match of a name or part of it, with the menu to the other matches.
+ */
+async function showCard(interaction, query, search, w) {
     const card = await fetchCard(query, w);
     if (typeof card === "string") {
         await fail(interaction, card);
         return;
     }
-    if (!card.player) {
-        await fail(interaction, `No player found for **${query}**: not on the member list and not seen in any report.`);
+    const own = !search && card.player && card.player.name.toLowerCase() !== query.toLowerCase() ? undefined : card.player;
+    if (!own) {
+        await fail(interaction, search
+            ? `No player found for **${query}**: not on the member list and not seen in any report.`
+            : `No combat card for **${query}** yet: the sheets have no Might, squads or reports for you so far.`);
         return;
     }
-    await interaction.editReply({ ...cardMessage(card, "overview", true), allowedMentions: NO_PINGS });
+    await interaction.editReply({ ...cardMessage(card, "overview", search), allowedMentions: NO_PINGS });
 }
 /**
  * The menu under a card: the one who asked for the card switches it in place; anyone else gets the picked card
@@ -408,7 +425,17 @@ async function pickCard(interaction, w) {
         await interaction.deferUpdate();
     else
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const card = await fetchCard(interaction.values[0] ?? "", w);
+    const picked = interaction.values[0] ?? "";
+    // cards of other players are for R4 and R5 only (/lead player); old public /player cards still carry this menu
+    if (picked.toLowerCase() !== (w.upload.memberOf(interaction.user.id) ?? "").toLowerCase() && !(await w.isOfficer(interaction.user.id).catch(() => false))) {
+        const content = "You can only look at your own card: **/player**.";
+        if (own)
+            await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
+        else
+            await interaction.editReply(content);
+        return;
+    }
+    const card = await fetchCard(picked, w);
     if (typeof card === "string" || !card.player) {
         const content = typeof card === "string" ? card : "That player is gone from the sheets.";
         if (own)

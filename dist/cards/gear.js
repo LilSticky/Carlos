@@ -91,7 +91,7 @@ const swapped = (x) => GEAR_SLOTS.filter((s) => x.PvE[s] && x.PvP[s] !== x.PvE[s
  * The Gear page: one field per usual squad, then the other heroes; per hero the PvP set, and the PvE pieces where
  * the hero swaps.
  */
-export function gearFields(pieces, squads) {
+export function gearFields(pieces, squads, labels = []) {
     const sets = heroSets(pieces);
     const heroLine = (x) => {
         const pvp = setText(x.PvP), sw = swapped(x);
@@ -110,7 +110,7 @@ export function gearFields(pieces, squads) {
             return heroLine(x);
         });
         if (lines.length)
-            fields.push({ name: `Squad ${i + 1}`, value: cut(lines.join("\n"), 1024) });
+            fields.push({ name: labels[i] ?? `Squad ${i + 1}`, value: cut(lines.join("\n"), 1024) });
     });
     const rest = [...sets.values()].filter((x) => !shown.has(x.hero.toLowerCase())).map(heroLine);
     if (rest.length)
@@ -226,7 +226,7 @@ export function optimizeGear(pieces, squadHeroes, use) {
     return out;
 }
 /** The fields of the optimized gear: per hero of the first squads, what to wear in each slot and where it comes from. */
-export function optimizeFields(pieces, squads, use) {
+export function optimizeFields(pieces, squads, use, labels = []) {
     const heroes = squads.flat();
     const plan = optimizeGear(pieces, heroes, use);
     return squads.flatMap((names, i) => {
@@ -236,7 +236,7 @@ export function optimizeFields(pieces, squads, use) {
             const parts = slots.map(({ slot, move }) => move.piece ? `${slot} ${pieceText(move.piece)}${move.from ? ` (from ${move.from})` : ""}` : `${slot}: none known`);
             return `**${h}**${role ? ` (${role})` : ""}\n${parts.join(" · ")}`;
         });
-        return lines.length ? [{ name: `Squad ${i + 1}`, value: cut(lines.join("\n"), 1024) }] : [];
+        return lines.length ? [{ name: labels[i] ?? `Squad ${i + 1}`, value: cut(lines.join("\n"), 1024) }] : [];
     });
 }
 //# sourceMappingURL=gear.js.map

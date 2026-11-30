@@ -21,6 +21,7 @@ import { RankStore } from "./storage/rank-store.js";
 import { OverlayStore } from "./storage/overlay-store.js";
 import { download, toJpeg } from "./uploads/jpeg.js";
 import { MAX_FILE_BYTES } from "./uploads/upload.js";
+import { LogChannel, watchActivity } from "./discord/log-channel.js";
 // Wispbyte writes its panel variables to .env instead of exporting them; exported variables win.
 if (existsSync(".env"))
     process.loadEnvFile(".env");
@@ -37,7 +38,12 @@ const links = new LinkStore(db);
 const sheet = createSheet({ url: config.sheets.members, secret: config.sheetSecret, fetch: globalThis.fetch });
 const memberList = new MemberList(sheet, () => Date.now());
 const officerList = new MemberList({ members: () => sheet.officers() }, () => Date.now());
-const log = (line) => console.log(`${new Date().toISOString()} ${line}`);
+// every line also goes to the logs channel once Carlos is online
+const logChannel = new LogChannel();
+const log = (line) => {
+    console.log(`${new Date().toISOString()} ${line}`);
+    logChannel.push(line);
+};
 const callSheet = async (key, action, args) => {
     const url = config.sheets[key];
     if (!url)
@@ -156,10 +162,20 @@ const client = await connect({
     },
     log,
 });
+await watchActivity(client, {
+    guildId: config.guildId,
+    uploadChannelId: config.uploadChannelId,
+    channelId: config.logChannelId,
+    channel: logChannel,
+    log,
+});
 for (const signal of ["SIGINT", "SIGTERM"]) {
     process.once(signal, () => {
         log(`${signal}: Carlos goes offline.`);
-        void client.destroy().finally(() => {
+        void logChannel
+            .flush()
+            .finally(() => client.destroy())
+            .finally(() => {
             db.close();
             // timers (the siege board) and open requests would keep Node running, and Wispbyte waits for the exit
             process.exit(0);

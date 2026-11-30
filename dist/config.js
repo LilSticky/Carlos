@@ -37,6 +37,7 @@ const schema = z.object({
     SIEGE_URL: execLink.optional(),
     // the alliance's announcement channel; SIEGE_CHANNEL_ID (the old siege channel) is no longer read
     ANNOUNCE_CHANNEL_ID: snowflake.default("1575230778902716446"),
+    LOG_CHANNEL_ID: snowflake.default("1577065040572579870"),
     GUIDE_FORUM_ID: snowflake.optional(),
 });
 export function readConfig(env) {
@@ -64,6 +65,7 @@ export function readConfig(env) {
         dataDir: e.DATA_DIR,
         sheets: { ...sheets, members: e.MEMBERS_URL },
         announceChannelId: e.ANNOUNCE_CHANNEL_ID,
+        logChannelId: e.LOG_CHANNEL_ID,
         ...(e.GUIDE_FORUM_ID ? { guideForumId: e.GUIDE_FORUM_ID } : {}),
     };
 }
