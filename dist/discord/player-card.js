@@ -7,7 +7,7 @@ import { SheetError } from "../sheet/sheet.js";
 export const CARD_MENU = "card";
 const NO_PINGS = { parse: [] };
 /** Cards asked for in the last minutes: a page button shows the same card without asking the sheet again. */
-const CACHE_MS = 5 * 60_000;
+const CACHE_MS = 10 * 60_000;
 const cache = new Map();
 /** Asks Alliance Statistics for a card (or takes it from the cache); the error text when it cannot. */
 export async function fetchCard(query, d, fresh = true) {
@@ -29,6 +29,25 @@ export async function fetchCard(query, d, fresh = true) {
             d.log(`/player: ${e.message}`);
         return e instanceof SheetError ? e.message : "Something went wrong. Please try again.";
     }
+}
+/**
+ * Right after a press: every button and menu of the message greyed out, the pressed button saying "Loading…",
+ * so nobody presses twice while the sheet answers. The answer then replaces the message.
+ */
+async function busy(interaction) {
+    const rows = interaction.message.components.map((row) => {
+        const json = row.toJSON();
+        return {
+            ...json,
+            components: (json.components ?? []).map((c) => ({
+                ...c,
+                disabled: true,
+                ...(c["type"] === 2 && c["custom_id"] === interaction.customId ? { label: "Loading…" } : {}),
+                ...(c["type"] === 3 ? { placeholder: "Loading…" } : {}),
+            })),
+        };
+    });
+    await interaction.update({ components: rows });
 }
 /** The buttons for the pages; the one of the page shown leads back to the overview. */
 function pageRow(p, page) {
@@ -82,7 +101,7 @@ export async function playerCardComponent(interaction, d) {
         return showPage(interaction, id.player, (interaction.values[0] ?? "gear"), d);
     if (id.kind === "edit")
         return openEditor(interaction, id.player, d);
-    await interaction.deferUpdate();
+    await busy(interaction);
     const card = await fetchCard(id.player, d, false);
     if (typeof card === "string" || !card.player) {
         await interaction.editReply({ content: typeof card === "string" ? card : "That player is gone from the sheets.", embeds: [], components: [] });
@@ -127,7 +146,7 @@ export async function playerCardComponent(interaction, d) {
 async function showPage(interaction, name, page, d) {
     const own = interaction.message.interactionMetadata?.user.id === interaction.user.id || interaction.message.flags.has(MessageFlags.Ephemeral);
     if (own)
-        await interaction.deferUpdate();
+        await busy(interaction);
     else
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const card = await fetchCard(name, d, false);

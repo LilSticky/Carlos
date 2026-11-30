@@ -383,7 +383,7 @@ function cardDeps(w) {
     return { callSheet: w.callSheet, isOfficer: w.isOfficer, memberOf: (id) => w.iam.links.memberOf(id), log: w.log };
 }
 /** Asks Alliance Statistics for a card; the error text when it cannot. */
-const fetchCard = (query, w) => fetchPlayerCard(query, cardDeps(w));
+const fetchCard = (query, w) => fetchPlayerCard(query, cardDeps(w), false);
 /** /player: the combat card of a member or of a player seen in reports, for everyone in the channel. */
 async function player(interaction, w) {
     const query = interaction.options.getString("name", true).trim();
