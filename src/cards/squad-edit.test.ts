@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardId, moveUp, putHero, readCardId, squadOfHero } from "./squad-edit.js";
+import { cardId, moveSquad, putHero, readCardId, squadOfHero } from "./squad-edit.js";
 
 const squads = [
   ["A1", "A2", "A3"],
@@ -8,9 +8,11 @@ const squads = [
 ];
 
 describe("squad edits", () => {
-  it("moves a squad one place up", () => {
-    expect(moveUp(squads, 2)).toEqual([["B1", "B2"], ["A1", "A2", "A3"], ["C1"]]);
-    expect(moveUp(squads, 1)).toEqual(squads); // the first stays first
+  it("moves a squad to any number, swapping with the squad that had it", () => {
+    expect(moveSquad([1, 2, 4], 2, 2)).toEqual([1, 4, 2]); // squad 4 to 2: squad 2 takes 4
+    expect(moveSquad([1, 2, 4], 0, 3)).toEqual([3, 2, 4]); // an empty number: nobody swaps
+    expect(moveSquad([0, 2, 0], 0, 2)).toEqual([2, 0, 0]); // the old Squad 2 becomes Squad ?
+    expect(moveSquad([0, 2], 1, 2)).toEqual([0, 2]); // already there
     expect(squads[0]).toEqual(["A1", "A2", "A3"]); // never changes what it was given
   });
 

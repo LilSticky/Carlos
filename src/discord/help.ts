@@ -75,24 +75,22 @@ export const MEMBER_HELP: readonly HelpEntry[] = [
   {
     name: "player",
     sheet: "stats",
-    summary: "A player's combat card",
+    summary: "Your combat card, only to you",
     details:
-      "Shows the combat card of a player: Might, readiness and what battle reports showed. The buttons below it open " +
+      "Shows your own combat card, only to you: Might, readiness and what battle reports showed. Carlos takes the name " +
+      "you told him with **/iam**. The buttons below it open " +
       "the other pages: Squads (the four usual squads and their latest upgrades), Event Lineups (the lineup that did " +
       "best for each purpose or event, and for the Demon King which faction deals more), Gear (per hero: what they wear " +
       "against players and against monsters, the next star to buy; its menu suggests how to spread your pieces for PvP " +
       "or PvE), Tech (every research tree and which to research next) and Raven (levels, epigraphs and gear). Press **Overview** " +
-      "to go back. Only you turn the pages of a card you asked for; anyone else who presses a button gets that page " +
-      "just for them.\n\n" +
-      "Did the reports get your squads wrong? Under Squads, press **Change squads**: move a squad up with its arrow " +
-      "button, or pick a hero to **Take out** and one to **Put in**, then press **Swap** (or **Cancel**). Your squads " +
+      "to go back.\n\n" +
+      "Did the reports get your squads wrong? Under Squads, press **Change squads**: it shows one squad at a " +
+      "time (a button per squad). Pick its number in the game (a squad that has that number swaps with it; **Squad ?** means nobody showed it yet), or a hero to **Take out** and one to **Put in**, then press **Save** (or **Cancel**). Your squads " +
       "stay like that until a newer report shows one of them changed. R4 and R5 can do it for anyone.\n\n" +
-      "Works for our members and for players of other alliances seen in reports. Type part of the name and pick from " +
-      "the suggestions. Everyone in the channel sees the card; it never shows AD scores or donations.",
+      "Nobody else sees your card, and it never shows AD scores or donations.",
     examples: [
-      ["/player name: Sam", "Sam's combat card."],
-      ["/player name: sa", "Pick from the names that contain \"sa\"."],
-      ["Squads, then Change squads", "Move a squad up, or swap a hero for another of your heroes."],
+      ["/player", "Your combat card."],
+      ["Squads, then Change squads", "Give a squad its number in the game, or swap a hero for another of your heroes."],
     ],
   },
   {
@@ -229,6 +227,20 @@ export const LEAD_HELP: readonly HelpEntry[] = [
       "Shows a member's full statistics, only to you: AD scores, donations, tracker and duties. Members only ever see " +
       "their own numbers.",
     examples: [["/lead stats name: Sam", "Sam's numbers."]],
+  },
+  {
+    name: "lead player",
+    sheet: "stats",
+    summary: "Any player's combat card, only to you",
+    details:
+      "Shows the combat card of any player, only to you: a member, or a player of another alliance seen in reports. " +
+      "The same card members see with **/player** for themselves: squads, Event Lineups, gear, tech and Raven, and " +
+      "**Change squads** to correct them. Type part of the name and pick from the suggestions; a menu below the card " +
+      "shows the other names that matched.",
+    examples: [
+      ["/lead player name: Sam", "Sam's combat card and squads."],
+      ["/lead player name: sa", "Pick from the names that contain \"sa\"."],
+    ],
   },
 ];
 

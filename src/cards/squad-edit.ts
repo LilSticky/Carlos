@@ -6,11 +6,16 @@
 
 export type Squads = readonly (readonly string[])[];
 
-/** Squad `n` (1-based) one place up: it trades places with the one above it. */
-export function moveUp(squads: Squads, n: number): string[][] {
-  const out = squads.map((s) => [...s]);
-  if (n < 2 || n > out.length) return out;
-  [out[n - 2], out[n - 1]] = [out[n - 1]!, out[n - 2]!];
+/**
+ * The squad numbers (`nos`, one per squad, 0 while not known) after squad `i` (0-based) moves to number `slot`:
+ * a squad that had that number takes the one squad `i` had (0 when it had none).
+ */
+export function moveSquad(nos: readonly number[], i: number, slot: number): number[] {
+  const out = [...nos];
+  if (i < 0 || i >= out.length || slot < 1 || out[i] === slot) return out;
+  const was = out[i]!;
+  out.forEach((n, j) => { if (j !== i && n === slot) out[j] = was; });
+  out[i] = slot;
   return out;
 }
 
@@ -36,8 +41,8 @@ export function squadOfHero(squads: Squads, hero: string): number {
 
 // ---------- the ids of the card's buttons and menus ----------
 
-/** Page buttons: "pc:<page>:<player>"; the Gear page's menu "pcview" (the page is the value). The squad editor: "pcedit", "pcup:<n>", "pcpick", "pcput:<squad>.<pos>", "pcswap:<squad>.<pos>|<hero>", "pcback". */
-export const CARD_IDS = { page: "pc", view: "pcview", edit: "pcedit", up: "pcup", pick: "pcpick", put: "pcput", swap: "pcswap", back: "pcback" } as const;
+/** Page buttons: "pc:<page>:<player>"; the Gear page's menu "pcview" (the page is the value). The squad editor: "pcedit", "pcshow:<i>" (the squad shown, by its place in the list), "pcsqto:<i>" (its new number), "pcorder:<i>|<number>", "pcpick", "pcput:<squad>.<pos>", "pcswap:<squad>.<pos>|<hero>", "pcback:<i>". */
+export const CARD_IDS = { page: "pc", view: "pcview", edit: "pcedit", show: "pcshow", squadTo: "pcsqto", order: "pcorder", pick: "pcpick", put: "pcput", swap: "pcswap", back: "pcback" } as const;
 export type CardIdKind = keyof typeof CARD_IDS;
 
 /** A component id: kind, an optional argument and the player's name (Discord allows 100 characters). */

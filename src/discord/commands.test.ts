@@ -67,7 +67,7 @@ describe("buildCommands", () => {
     expect(farms?.options?.map((o) => o.name)).toEqual([HELP_OPTION]);
     expect(farms?.default_member_permissions ?? null).toBeNull();
     const player = buildCommands(all).find((c) => c.name === "player");
-    expect(player?.options?.map((o) => o.name)).toEqual(["name", HELP_OPTION]);
+    expect(player?.options?.map((o) => o.name)).toEqual([HELP_OPTION]);
     const tracker = buildCommands(all).find((c) => c.name === "tracker");
     expect(tracker?.options?.map((o) => o.name)).toEqual(["name", "kingdom", HELP_OPTION]);
     const alliance = buildCommands(all).find((c) => c.name === "alliance");
@@ -80,8 +80,8 @@ describe("buildCommands", () => {
 
   it("gives /lead the subcommands of the linked sheets", () => {
     expect(subcommands({})).toEqual(["link"]);
-    expect(subcommands(all)).toEqual(["text", "post", "link", "driver", "notice", "vote", "stats"]);
-    expect(subcommands({ stats: url })).toEqual(["link", "vote", "stats"]);
+    expect(subcommands(all)).toEqual(["text", "post", "link", "driver", "notice", "vote", "stats", "player"]);
+    expect(subcommands({ stats: url })).toEqual(["link", "vote", "stats", "player"]);
   });
 
   it("lets /lead text and post only the alliance messages of linked sheets", () => {
@@ -135,7 +135,9 @@ describe("wantsHelp", () => {
   it("shows the help when something the command needs is missing", () => {
     expect(wantsHelp("iam", [])).toBe(true);
     expect(wantsHelp("iam", [o("name")])).toBe(false);
-    expect(wantsHelp("player", [])).toBe(true);
+    expect(wantsHelp("player", [])).toBe(false);
+    expect(wantsHelp("lead player", [])).toBe(true);
+    expect(wantsHelp("lead player", [o("name")])).toBe(false);
     expect(wantsHelp("tracker", [o("kingdom", 101)])).toBe(true);
     expect(wantsHelp("tracker", [o("name")])).toBe(false);
     expect(wantsHelp("alliance", [])).toBe(true);

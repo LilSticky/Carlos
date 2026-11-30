@@ -59,14 +59,12 @@ export const overlayCommand = withHelp(
     .addBooleanOption((o) => o.setName("off").setDescription("Turn your current key off instead of making a new one")),
 );
 
+/** /player: your own combat card (the name you linked with /iam), only to you. Officers look others up with /lead player. */
 export const playerCommand = withHelp(
   new SlashCommandBuilder()
     .setName("player")
-    .setDescription("A player's combat card: Might, readiness, squads, heroes, gear and what reports showed")
-    .setDMPermission(false)
-    .addStringOption((o) =>
-      o.setName("name").setDescription("Name, or part of it: our members and players seen in reports").setAutocomplete(true).setMinLength(2).setMaxLength(60),
-    ),
+    .setDescription("Your combat card, only to you: Might, readiness, squads, heroes, gear and what reports showed")
+    .setDMPermission(false),
 );
 
 /** /tracker: a player from the Last Asylum Tracker by name, suggested from the sheets, with what the sheets know. */
@@ -206,6 +204,14 @@ function leadCommand(sheets: Sheets): CommandBuilder {
         .setDescription("A member's full statistics: AD, donations, tracker, duties")
         .addStringOption((o) => memberName(o, "The name on the alliance member list")),
     );
+    c.addSubcommand((s) =>
+      s
+        .setName("player")
+        .setDescription("A player's combat card, only to you: squads, heroes, gear and what reports showed")
+        .addStringOption((o) =>
+          o.setName("name").setDescription("Name, or part of it: our members and players seen in reports").setAutocomplete(true).setMinLength(2).setMaxLength(60),
+        ),
+    );
   }
   for (const sub of c.options) if (sub instanceof SlashCommandSubcommandBuilder) withHelp(sub);
   return c;
@@ -214,7 +220,6 @@ function leadCommand(sheets: Sheets): CommandBuilder {
 /** What a command or "lead sub" needs; without it Carlos shows the help. */
 const NEEDS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   iam: [["name"]],
-  player: [["name"]],
   tracker: [["name"]],
   alliance: [["search"]],
   whisper: [WHISPER_OPTIONS],
@@ -224,6 +229,7 @@ const NEEDS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   "lead link": [["user"], ["name"]],
   "lead vote": [["which"]],
   "lead stats": [["name"]],
+  "lead player": [["name"]],
 };
 
 /**

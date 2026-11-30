@@ -112,7 +112,7 @@ const swapped = (x: HeroSet) => GEAR_SLOTS.filter((s) => x.PvE[s] && x.PvP[s] !=
  * The Gear page: one field per usual squad, then the other heroes; per hero the PvP set, and the PvE pieces where
  * the hero swaps.
  */
-export function gearFields(pieces: readonly GearPiece[], squads: readonly (readonly string[])[]): APIEmbedField[] {
+export function gearFields(pieces: readonly GearPiece[], squads: readonly (readonly string[])[], labels: readonly string[] = []): APIEmbedField[] {
   const sets = heroSets(pieces);
   const heroLine = (x: HeroSet) => {
     const pvp = setText(x.PvP), sw = swapped(x);
@@ -128,7 +128,7 @@ export function gearFields(pieces: readonly GearPiece[], squads: readonly (reado
       shown.add(x.hero.toLowerCase());
       return heroLine(x);
     });
-    if (lines.length) fields.push({ name: `Squad ${i + 1}`, value: cut(lines.join("\n"), 1024) });
+    if (lines.length) fields.push({ name: labels[i] ?? `Squad ${i + 1}`, value: cut(lines.join("\n"), 1024) });
   });
   const rest = [...sets.values()].filter((x) => !shown.has(x.hero.toLowerCase())).map(heroLine);
   if (rest.length) fields.push({ name: "Other heroes", value: cut(rest.slice(0, 6).join("\n"), 1024) });
@@ -251,7 +251,7 @@ export function optimizeGear(pieces: readonly GearPiece[], squadHeroes: readonly
 }
 
 /** The fields of the optimized gear: per hero of the first squads, what to wear in each slot and where it comes from. */
-export function optimizeFields(pieces: readonly GearPiece[], squads: readonly (readonly string[])[], use: GearUse): APIEmbedField[] {
+export function optimizeFields(pieces: readonly GearPiece[], squads: readonly (readonly string[])[], use: GearUse, labels: readonly string[] = []): APIEmbedField[] {
   const heroes = squads.flat();
   const plan = optimizeGear(pieces, heroes, use);
   return squads.flatMap((names, i) => {
@@ -263,6 +263,6 @@ export function optimizeFields(pieces: readonly GearPiece[], squads: readonly (r
       );
       return `**${h}**${role ? ` (${role})` : ""}\n${parts.join(" · ")}`;
     });
-    return lines.length ? [{ name: `Squad ${i + 1}`, value: cut(lines.join("\n"), 1024) }] : [];
+    return lines.length ? [{ name: labels[i] ?? `Squad ${i + 1}`, value: cut(lines.join("\n"), 1024) }] : [];
   });
 }

@@ -224,7 +224,7 @@ export function playerNotFoundText(args: Record<string, string>): string {
   const where = args.kingdom ? ` in Kingdom #${args.kingdom}` : "";
   return (
     `The tracker knows no player called **${plain(args.name ?? "")}**${where}. Type the complete name as in the game ` +
-    "(the tracker has no partial match), or use the uid from the profile. Members of ours and players seen in reports: **/player**."
+    "(the tracker has no partial match), or use the uid from the profile. Members of ours and players seen in reports are suggested as you type."
   );
 }
 

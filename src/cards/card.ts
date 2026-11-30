@@ -381,6 +381,34 @@ export function usualSquads(p: CardPlayer): string[][] {
   return (p.screenshot?.squads ?? []).map((q) => q.heroes.map((h) => h.hero));
 }
 
+/** A player has four squads. */
+export const SQUAD_SLOTS = 4;
+
+/**
+ * The game's number of each usual squad, in the order of usualSquads: 1 to 4, or 0 while nobody saw it ("Squad ?"
+ * in the Squad Roster). The sheet never guesses one: the fourth squad is often the second strongest.
+ */
+export function squadNumbers(p: CardPlayer): number[] {
+  const no = (text: string) => {
+    const m = /^Squad (\d+)\s*$/.exec(text.trim());
+    return m && Number(m[1]) >= 1 && Number(m[1]) <= SQUAD_SLOTS ? Number(m[1]) : 0;
+  };
+  const rows = groupOf(p.intel?.roster ?? [], "Usual squads");
+  if (rows.length) return rows.map((r) => no(r.setup));
+  return (p.screenshot?.squads ?? []).map((q) => no(`Squad ${q.squad}`));
+}
+
+/** "Squad 2"; "Squad ? (Annie)" for one whose number is not known, so two of them stay apart. */
+export function squadName(no: number, heroes: readonly string[]): string {
+  return no >= 1 ? `Squad ${no}` : `Squad ?${heroes[0] ? ` (${heroes[0]})` : ""}`;
+}
+
+/** The names of the usual squads, in the order of usualSquads. */
+export function squadNames(p: CardPlayer): string[] {
+  const nos = squadNumbers(p);
+  return usualSquads(p).map((h, i) => squadName(nos[i] ?? 0, h));
+}
+
 /** Every hero the sheets know the player has: the squads' heroes first, then the others by level. */
 export function heroPool(p: CardPlayer): { hero: string; level?: number | undefined; stars?: number | undefined }[] {
   const out = new Map<string, { hero: string; level?: number | undefined; stars?: number | undefined }>();
@@ -416,7 +444,7 @@ function squadsEmbed(p: CardPlayer): APIEmbed {
   const about = usual.length
     ? setBy
       ? `-# As ${setBy} set them, until a newer report shows a squad changed.`
-      : "-# The four squads fielded most outside events, no hero in two of them. Most used first."
+      : "-# The four squads fielded most outside events, no hero in two of them, numbered as a screen or the player showed. Squad ? until then."
     : `-# From the squad screenshot${p.screenshot?.date ? ` of ${p.screenshot.date}` : ""}.`;
   return { color: colorOf(p), title: `${p.name} · Squads`, description: about, fields: fields.slice(0, 25) };
 }
@@ -519,7 +547,7 @@ function gearEmbed(p: CardPlayer): APIEmbed {
   const squads = usualSquads(p);
   let fields: APIEmbedField[];
   if (pieces.length) {
-    fields = gearFields(pieces, squads);
+    fields = gearFields(pieces, squads, squadNames(p));
     const star = squads[0] ? nextStar(pieces, squads[0]) : undefined;
     if (star) fields.push({ name: "Next star", value: cut(star, 1024) });
     const shown = setEvidence(pieces);
@@ -549,7 +577,7 @@ function optimizeEmbed(p: CardPlayer, use: GearUse): APIEmbed {
     color: colorOf(p),
     title: `${p.name} · Gear for ${use}`,
     description: `-# Each hero gets the slots that matter for them first: damage dealers sword and gauntlets, tanks armor and boots, healers armor and boots before gauntlets and sword; the main damage dealer before the second, then the tanks, then the support. ${why}`,
-    fields: optimizeFields(p.intel?.gear ?? [], usualSquads(p), use).slice(0, 25),
+    fields: optimizeFields(p.intel?.gear ?? [], usualSquads(p), use, squadNames(p)).slice(0, 25),
   };
 }
 
