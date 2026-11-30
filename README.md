@@ -66,8 +66,11 @@ Every sheet has its own web app, and Carlos sends `{ secret, action, ... }` to i
 - All invitation cards, votes and `/lead post` announcements go to the announcement channel (`ANNOUNCE_CHANNEL_ID`)
   with `@here`. Carlos needs the permission *Mention @everyone, @here and All Roles* there.
 - **The logs channel** (`LOG_CHANNEL_ID`, default `1577065040572579870`): everything Carlos logs (start, posts, sheet
-  errors, failures) plus one line per command, button, menu choice and upload, with the user's name and ID. Lines are
-  batched every 5 seconds into code blocks without pings (`src/discord/log-channel.ts`); the console log stays as it is.
+  errors, failures) plus one line per command, button, menu choice and upload, with the user's name and ID. Events are
+  debounced: the first one starts a 10-minute window, and Carlos then posts ONE summary of that window (time span,
+  number of events, each kind of event once with its time and ×n), without pings (`src/discord/log-channel.ts`). So
+  there is at most one log message every 10 minutes, and none when nothing happens. On shutdown the open window is
+  sent at once. The console log stays as it is, line by line.
   Carlos needs *View Channel* and *Send Messages* there; without them he logs to the console only and says so once.
 
 Each web app answers `{ ok, ... }` and only to a request that carries its `BOT_SECRET` script property. That
