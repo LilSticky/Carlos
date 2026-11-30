@@ -87,10 +87,17 @@ export function farmsText(list, shown = FARMS_SHOWN) {
         more +
         (ready ? "\nPick the farm you attack below: it goes on cooldown under your name." : ""));
 }
-/** The options of the menu: the ready farms, richest first. */
+/** The options of the menu: the ready farms, richest first, each key once (Discord refuses repeated values). */
 export function farmOptions(list) {
+    const seen = new Set();
     return list.farms
-        .filter((f) => f.status === "Ready")
+        .filter((f) => {
+        const value = f.key.slice(0, 100);
+        if (f.status !== "Ready" || seen.has(value))
+            return false;
+        seen.add(value);
+        return true;
+    })
         .slice(0, MENU_MAX)
         .map((f) => ({
         label: `${f.player} · ${short(f.total)}`.slice(0, 100),
