@@ -13,7 +13,7 @@ const memberAnswer = {
   player: {
     name: "Alpha", member: true, kingdom: "330", alliance: "REB", rank: "R4",
     tracker: { might: 83775007, level: 28, kills30: 338193, battleKills: 336565, battleMightLost: 20889471, mightPlace: 8, of: 100 },
-    readiness: { score: 36, bledOut: true, mightPeak: 89810077, lastBattle: "2026-11-21", lost: 20889471, regained: "14854401", why: "bled out: Might 7% below its peak", updated: "2026-11-24" },
+    readiness: { score: 36, bledOut: true, barracksFill: 0.45, barracksCertainty: "low", mightPeak: 89810077, lastBattle: "2026-11-21", lost: 20889471, regained: "14854401", why: "bled out: Might 7% below its peak", updated: "2026-11-24" },
     intel: {
       reports: 2, lastSeen: "2026-11-24 15:14:14", bestPower: 19600000, lineup: 15100000, raven: 6900000, tech: 3100000,
       curio: 570000, soldier: 4400000, hallOfHonor: 63600, playerLevel: 28, ravenLevel: "Lv.125 5* skill Lv.125 5*",
@@ -48,8 +48,10 @@ describe("card pages", () => {
     expect(profile?.fields?.some((x) => x.inline)).toBe(false);
     expect(f["Might"]).toBe("**83.8M** · #8 of 100 in the alliance");
     expect(f["Combat readiness"]).toBe(
-      "**36**/100 · bled out\nMight peak since the battle 89.8M · last battle 2026-11-21: lost 20.9M, 71% back\n-# bled out: Might 7% below its peak",
+      "**36**/100 · Bled out: barracks 45% full (certainty low)\nMight peak since the battle 89.8M · last battle 2026-11-21: lost 20.9M, 71% back",
     );
+    // the online share only while the tracker sends last-online times
+    expect(f["Combat readiness"]).not.toContain("online");
     expect(f["From reports"]).toBe("Best battle power **19.6M** · Lineup 15.1M\nCurio 570K · Soldier 4.4M · Hall of Honor 63.6K");
     expect(f["Also found"]).toBe("Alphonse ([ONE] · Kingdom #329)");
     expect(f["From reports"]).not.toContain("Last seen at"); // never where our own members sit
@@ -113,9 +115,9 @@ describe("card pages", () => {
       { group: "Canyon Conquest", setup: "Strongest 1", heroes: "Hero A 140 8*, Hero B 120", power: 30000000, powerFrom: "Squad Might" },
       { group: "Bait squad", setup: "Fewest losses 1", heroes: "Hero Z 50", losses: 0, note: "In a lost fight against players" },
       { group: "Bait squad", setup: "Fewest losses 2", heroes: "Hero Y 60", losses: 40, note: "In the Cheese Trap" },
-      { group: "Demon King", setup: "vs Warrior form 1", heroes: "Hero K 150", damage: 1577535551 },
+      { group: "Demon King", setup: "vs Warrior form 1", heroes: "Hero K 150", factions: "5 Warlock", damage: 1577535551 },
       { group: "Demon King", setup: "vs Warrior form 2", heroes: "Hero L 150", damage: 900000000 },
-      { group: "Demon King", setup: "vs Ranger form 1", heroes: "Hero K 150", damage: 1900000000 },
+      { group: "Demon King", setup: "vs Ranger form 1", heroes: "Hero K 150", factions: "5 Warlock", damage: 1900000000 },
       { group: "Demon King", setup: "vs Warlock form 1", damage: 1200000000 },
       { group: "Cheese Trap", setup: "Most damage 1", heroes: "Hero M 90", damage: 3100000 },
       { group: "Undead Siege", setup: "2026-11-21 squad 1", heroes: "Hero N 90", power: 5000000, powerFrom: "Battle power" },
@@ -127,59 +129,72 @@ describe("card pages", () => {
       // the same heroes did best against players and in Canyon Conquest: one entry for both
       ["Against players · Canyon Conquest", "Against players: **40M** Pure Warrior\nCanyon Conquest: **30M Might** Strongest\nHero A · Lv 140 · 8★\nHero B · Lv 120"],
       ["Bait squad", "**0 lost** in a lost fight against players\nHero Z · Lv 50"],
-      ["Demon King", "**1.6B damage** vs Warrior form\n**1.9B damage** vs Ranger form\nHero K · Lv 150"],
-      ["Demon King", "**1.2B damage** vs Warlock form\n-# heroes not seen"],
+      [
+        "Demon King",
+        "**1.6B damage** vs Warrior form\n**1.9B damage** vs Ranger form\nHero K · Lv 150\n" +
+          "-# Ranger heroes deal 50% more to the Warrior form; this lineup is mostly Warlock.\n" +
+          "-# Harper or Bell (from 6★, ultimate Lv 10) raise the team's damage.\n" +
+          "-# Key helper for a Warlock squad here: Stellar (more damage against monsters).",
+      ],
+      [
+        "Demon King",
+        "**1.2B damage** vs Warlock form\n-# heroes not seen\n-# Key helper for a Warrior squad here: Claire or Celia (more damage against monsters).\n-# Harper or Bell (from 6★, ultimate Lv 10) raise the team's damage.",
+      ],
       ["Cheese Trap", "**3.1M damage**\nHero M · Lv 90"],
       // no Undead Siege on the card
       ["Other events", "**2.5M damage** Elixir Scramble\n-# heroes not seen"],
     ]);
   });
 
-  it("shows the gear by piece: each hero's PvP and PvE piece, the squads' heroes first", () => {
+  it("shows the gear per hero, PvP and PvE apart, then the next star", () => {
     const g = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[]; gear: unknown[] } } };
     g.player.intel.roster = [{ group: "Usual squads", setup: "Squad 1", heroes: "Annie 140, Arthur 140" }];
     g.player.intel.gear = [
       { hero: "Zed", role: "Tank", slot: "Gloves", rarity: "SR", level: 15, now: "PvP, PvE", last: "2026-11-20" },
+      { hero: "Annie", role: "Carry", slot: "Sword", rarity: "UR", level: 45, stars: 2, now: "PvP, PvE", last: "2026-11-22" },
       { hero: "Annie", role: "Carry", slot: "Gloves", rarity: "UR", level: 42, stars: 1, now: "PvP", last: "2026-11-22" },
-      { hero: "Annie", role: "Carry", slot: "Gloves", rarity: "SSR", level: 30, now: "PvE", last: "2026-11-23" },
-      { hero: "Arthur", role: "Tank", slot: "Sword", rarity: "UR", level: 40, now: "PvP, PvE", last: "2026-11-24" },
+      { hero: "Annie", role: "Carry", slot: "Gloves", rarity: "SSR", level: 30, stars: 3, now: "PvE", last: "2026-11-23" },
+      { hero: "Arthur", role: "Tank", slot: "Armor", rarity: "UR", level: 40, now: "PvP, PvE", last: "2026-11-24" },
     ];
     const [page] = cardPage(readCard(g)!, "gear");
     expect(page?.fields?.map((x) => [x.name, x.value])).toEqual([
-      ["Sword", "**Arthur** · UR Lv 40"],
-      ["Gloves", "**Annie** · PvP UR Lv 42 1★ · PvE SSR Lv 30\n**Zed** · SR Lv 15"],
+      // no stars on the SSR gloves: only UR pieces take them
+      ["Squad 1", "**Annie** (Carry)\nPvP: Sword UR Lv 45 2★ · Gloves UR Lv 42 1★\nPvE: Gloves SSR Lv 30 (rest as PvP)\n**Arthur** (Tank)\nArmor UR Lv 40"],
+      ["Other heroes", "**Zed** (Tank)\nGloves SR Lv 15"],
+      ["Next star", "Annie's sword UR Lv 45 2★ → 3★"],
     ]);
     expect(page?.footer?.text).toBe("Latest report with gear: 2026-11-24");
   });
 
-  it("recommends where to research next instead of listing every tree", () => {
-    const t = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { techTrees: unknown[] } } };
+  it("puts Completed first, then every tree, then what to research next and what can wait", () => {
+    const t = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { techTrees: unknown[]; roster: unknown[] } } };
+    t.player.intel.roster = [{ group: "Usual squads", setup: "Squad 1", heroes: "Annie 140", factions: "5 Warlock" }];
     t.player.intel.techTrees = [
       { tree: "Squad 1", percent: 100, seen: "2026-11-20" },
       { tree: "Squad 2", percent: 4 },
       { tree: "Hero", percent: 41 },
       { tree: "Soldier", percent: 82, seen: "2026-11-22" },
       { tree: "Elite Troop", percent: 30 },
-      { tree: "Offensive Tactics", percent: 0 },
       { tree: "Warlock Mastery", percent: 0 },
     ];
     const [page] = cardPage(readCard(t)!, "tech");
-    expect(page?.fields?.map((x) => [x.name, x.value])).toEqual([
-      ["Research next", "1. **Soldier** 82%: opens the next troop tier (T10), the biggest step in a fight\n2. **Elite Troop** 30%: makes every soldier you field stronger"],
-      ["Leave for later", "**Hero** 41%: costs the most per point of Might, so it comes last\n**Squad 2** 4%: the same bonuses as Squad 1 and 4 at a far higher price"],
-      ["Completed", "Squad 1"],
-    ]);
-    expect(page?.footer?.text).toBe("Tech window of 2026-11-22 · faction masteries left out: not in the game yet");
+    expect(page?.description).toBe("Tech power **3.1M** · T9 troops · main squad Warlock");
+    expect(page?.fields?.map((x) => x.name)).toEqual(["Completed", "Trees", "Research next", "Leave for later"]);
+    expect(page?.fields?.[1]?.value).toBe("Squad 2 4% · Hero 41% · Soldier 82% · Elite Troop 30% · Warlock Mastery 0%");
+    // T9: Soldier first, up to the node that opens T10
+    expect(page?.fields?.[2]?.value).toBe("1. **Soldier** 82%: up to the node that opens T10 troops, the biggest step for every fight");
+    expect(page?.footer?.text).toBe("Tech window of 2026-11-22 · economy research does not show in battle reports");
   });
 
-  it("shows the Raven with skill, epigraphs, gear and its boost to every hero", () => {
-    const r = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { ravenInfo: unknown } } };
-    r.player.intel.ravenInfo = { power: 6900000, level: 125, stars: 5, skillLevel: 125, skillStars: 4, evolve: 100, epigraphStar: 1, epigraphs: "orange 3/orange 3/purple 4", gear: "7/7/7/7/6/6/6/6", heroAtk: 13143, heroDef: 13103, heroHp: 1787041, seen: "2026-11-24" };
+  it("shows the Raven's two levels, its epigraphs and its gear by name", () => {
+    const r = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { ravenInfo: unknown; roster: unknown[] } } };
+    r.player.intel.roster = [{ group: "Usual squads", setup: "Squad 1", heroes: "Annie 140", factions: "5 Warlock" }];
+    r.player.intel.ravenInfo = { power: 6900000, level: 125, stars: 5, skillLevel: 125, skillStars: 4, evolve: 120, epigraphStar: 1, epigraphs: "orange 3 Warlock Initiative/orange 1 Warlock Support", gear: "7/7/7/8/6/6/6/5", gearPieces: [{ piece: "Top A", level: "7" }, { piece: "Top Mask", level: "8" }, { piece: "Low A", level: "6" }, { piece: "Low Cloak", level: "5" }], heroAtk: 13143, heroDef: 13103, heroHp: 1787041, seen: "2026-11-24" };
     const [page] = cardPage(readCard(r)!, "raven");
     expect(page?.fields?.map((x) => [x.name, x.value])).toEqual([
-      ["Raven", "Power **6.9M** · Lv 125 5★ · skill Lv 125 4★\nEvolve level 100 · Epigraph star 1"],
-      ["Epigraphs", "2× orange 3, purple 4"],
-      ["Raven gear", "Lv 7 · 7 · 7 · 7\nLv 6 · 6 · 6 · 6"],
+      ["Raven", "Power **6.9M** · Level 125 · Evolve 120 (next stage at 150)"],
+      ["Epigraphs", "Initiative: UR Warlock 3★\nSupport: UR Warlock 1★\nNext star: Support epigraph to 2★"],
+      ["Raven gear", "Top A 7 · Low A 6\nTop Mask **8** · Low Cloak **5**"],
       ["Boost to every hero", "ATK 13.1K · DEF 13.1K · HP 1.8M"],
     ]);
   });

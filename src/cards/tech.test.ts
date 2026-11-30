@@ -1,26 +1,39 @@
 import { describe, expect, it } from "vitest";
 import { isMastery, techAdvice } from "./tech.js";
 
+const trees = [
+  { tree: "Squad 1", percent: 92 },
+  { tree: "Squad 2", percent: 5 },
+  { tree: "Hero", percent: 41 },
+  { tree: "Soldier", percent: 82 },
+  { tree: "Elite Troop", percent: 30 },
+  { tree: "Offensive Tactics", percent: 0 },
+  { tree: "Warlock Mastery", percent: 0 },
+  { tree: "Ranger Mastery", percent: 0 },
+];
+
 describe("tech advice", () => {
-  it("finishes the cheap squad trees first and leaves Hero for last", () => {
-    const a = techAdvice([
-      { tree: "Squad 1", percent: 92 },
-      { tree: "Hero", percent: 10 },
-      { tree: "Soldier", percent: 50 },
-      { tree: "Elite Troop", percent: 20 },
-    ]);
-    expect(a.next.map((t) => t.tree)).toEqual(["Squad 1", "Soldier", "Elite Troop"]);
-    expect(a.later.map((t) => t.tree)).toEqual(["Hero"]);
+  it("before T10: Soldier up to the T10 node", () => {
+    const a = techAdvice(trees, 9, "Warlock");
+    expect(a.next.map((t) => t.tree)).toEqual(["Soldier"]);
+    expect(a.later.map((t) => t.tree)).toEqual(expect.arrayContaining(["Elite Troop", "Hero"]));
   });
 
-  it("warns about Squad 2 and 3 once they are started", () => {
-    expect(techAdvice([{ tree: "Squad 3", percent: 5 }, { tree: "Squad 2", percent: 0 }]).later.map((t) => t.tree)).toEqual(["Squad 3"]);
+  it("after T10: Elite Troop to 80% first, everything else waits", () => {
+    const a = techAdvice(trees, 10, "Warlock");
+    expect(a.next).toEqual([{ tree: "Elite Troop", percent: 30, target: 80, why: expect.stringContaining("Morale") }]);
+    expect(a.later.map((t) => t.tree)).toEqual(["Hero", "Warlock Mastery", "Offensive Tactics", "Squad 2", "Ranger Mastery"]);
+    expect(a.side.map((t) => t.tree)).toEqual(["Squad 1"]);
   });
 
-  it("names tactics only once started, and Hero when nothing else is left", () => {
-    const a = techAdvice([{ tree: "Offensive Tactics", percent: 0 }, { tree: "Defensive Tactics", percent: 9 }, { tree: "Hero", percent: 40 }]);
-    expect(a.next.map((t) => t.tree)).toEqual(["Defensive Tactics"]);
-    expect(techAdvice([{ tree: "Hero", percent: 40 }]).next.map((t) => t.tree)).toEqual(["Hero"]);
+  it("with Elite Troop at 80%: Soldier and Hero; with Soldier there too: Hero, the mastery for Warlock, the tactics", () => {
+    const at80 = trees.map((t) => (t.tree === "Elite Troop" ? { ...t, percent: 80 } : t));
+    expect(techAdvice(at80.map((t) => (t.tree === "Soldier" ? { ...t, percent: 50 } : t)), 10, "Warlock").next.map((t) => t.tree)).toEqual(["Soldier", "Hero"]);
+    expect(techAdvice(at80, 10, "Warlock").next.map((t) => t.tree)).toEqual(["Hero", "Warlock Mastery", "Offensive Tactics"]);
+  });
+
+  it("leaves the other factions' masteries for later", () => {
+    expect(techAdvice(trees, 10, "Warlock").later.find((t) => t.tree === "Ranger Mastery")?.why).toBe("your main squad is Warlock");
   });
 
   it("knows the faction masteries", () => {

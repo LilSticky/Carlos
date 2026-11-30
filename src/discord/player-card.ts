@@ -35,7 +35,7 @@ export const CARD_MENU = "card";
 const NO_PINGS = { parse: [] as never[] };
 
 /** Cards asked for in the last minutes: a page button shows the same card without asking the sheet again. */
-const CACHE_MS = 5 * 60_000;
+const CACHE_MS = 10 * 60_000;
 const cache = new Map<string, { card: CardAnswer; at: number }>();
 
 /** Asks Alliance Statistics for a card (or takes it from the cache); the error text when it cannot. */
@@ -57,6 +57,26 @@ export async function fetchCard(query: string, d: Pick<PlayerCardDeps, "callShee
 }
 
 type Row = ActionRowBuilder<ButtonBuilder> | ActionRowBuilder<StringSelectMenuBuilder>;
+
+/**
+ * Right after a press: every button and menu of the message greyed out, the pressed button saying "Loading…",
+ * so nobody presses twice while the sheet answers. The answer then replaces the message.
+ */
+async function busy(interaction: ButtonInteraction | StringSelectMenuInteraction): Promise<void> {
+  const rows = interaction.message.components.map((row) => {
+    const json = row.toJSON() as { type: number; components?: Record<string, unknown>[] };
+    return {
+      ...json,
+      components: (json.components ?? []).map((c) => ({
+        ...c,
+        disabled: true,
+        ...(c["type"] === 2 && c["custom_id"] === interaction.customId ? { label: "Loading…" } : {}),
+        ...(c["type"] === 3 ? { placeholder: "Loading…" } : {}),
+      })),
+    };
+  });
+  await interaction.update({ components: rows as never });
+}
 
 /** The buttons for the pages; the one of the page shown leads back to the overview. */
 function pageRow(p: CardPlayer, page: CardPage): ActionRowBuilder<ButtonBuilder> {
@@ -124,7 +144,7 @@ export async function playerCardComponent(interaction: ButtonInteraction | Strin
   if (id.kind === "page") return showPage(interaction, id.player, id.arg as CardPage, d);
   if (id.kind === "view" && interaction.isStringSelectMenu()) return showPage(interaction, id.player, (interaction.values[0] ?? "gear") as CardPage, d);
   if (id.kind === "edit") return openEditor(interaction, id.player, d);
-  await interaction.deferUpdate();
+  await busy(interaction);
   const card = await fetchCard(id.player, d, false);
   if (typeof card === "string" || !card.player) {
     await interaction.editReply({ content: typeof card === "string" ? card : "That player is gone from the sheets.", embeds: [], components: [] });
@@ -165,7 +185,7 @@ export async function playerCardComponent(interaction: ButtonInteraction | Strin
  */
 async function showPage(interaction: ButtonInteraction | StringSelectMenuInteraction, name: string, page: CardPage, d: PlayerCardDeps): Promise<void> {
   const own = interaction.message.interactionMetadata?.user.id === interaction.user.id || interaction.message.flags.has(MessageFlags.Ephemeral);
-  if (own) await interaction.deferUpdate();
+  if (own) await busy(interaction);
   else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const card = await fetchCard(name, d, false);
   if (typeof card === "string" || !card.player) {

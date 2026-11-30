@@ -425,7 +425,7 @@ function cardDeps(w: Wiring): PlayerCardDeps {
 }
 
 /** Asks Alliance Statistics for a card; the error text when it cannot. */
-const fetchCard = (query: string, w: Wiring) => fetchPlayerCard(query, cardDeps(w));
+const fetchCard = (query: string, w: Wiring) => fetchPlayerCard(query, cardDeps(w), false);
 
 /** /player: the combat card of a member or of a player seen in reports, for everyone in the channel. */
 async function player(interaction: ChatInputCommandInteraction, w: Wiring): Promise<void> {
