@@ -1,77 +1,96 @@
 import { Events } from "discord.js";
-/** Discord allows 2000 characters per message; the rest is room for the code block. */
-const MAX_CHARS = 1900;
-/** Lines kept while the channel is not reachable yet (start-up) or a send failed. */
-const MAX_WAITING = 300;
-/** Lines that come in within this time go out as one message, so a busy minute does not hit the rate limit. */
-const BATCH_MS = 5_000;
+/** Discord allows 2000 characters per message; the rest is room for the header and the code block. */
+const MAX_CHARS = 1850;
+/** Different lines kept per summary; more only raise the count of the last one. */
+const MAX_LINES = 500;
+/** At most one message per this time: the first event starts the clock, everything until then is summed up. */
+const SUMMARY_MS = 10 * 60_000;
 /**
- * Carlos's activity log in the logs channel: every log line, batched into code blocks. Lines that come before the
- * channel is attached (start-up) wait and go out with the first batch; a failed send is written to the console only,
- * never logged again, so a broken channel cannot loop.
+ * Carlos's activity log in the logs channel. Events are debounced: the first one starts a 10-minute window, and
+ * everything that happens in it goes out as ONE message, the same line repeated counted once with ×n. Lines that
+ * come before the channel is attached (start-up) wait for the first summary; a failed send is written to the console
+ * only, never logged again, so a broken channel cannot loop.
  */
 export class LogChannel {
-    batchMs;
-    waiting = [];
+    windowMs;
+    now;
+    waiting = new Map();
     send;
     timer;
     sending = Promise.resolve();
-    constructor(batchMs = BATCH_MS) {
-        this.batchMs = batchMs;
+    constructor(windowMs = SUMMARY_MS, now = () => new Date()) {
+        this.windowMs = windowMs;
+        this.now = now;
     }
     push(line) {
-        this.waiting.push(line.length > MAX_CHARS ? `${line.slice(0, MAX_CHARS - 1)}…` : line);
-        if (this.waiting.length > MAX_WAITING)
-            this.waiting.splice(0, this.waiting.length - MAX_WAITING);
+        const at = this.now();
+        const known = this.waiting.get(line);
+        if (known) {
+            known.count++;
+            known.last = at;
+        }
+        else if (this.waiting.size < MAX_LINES || line === "other events") {
+            this.waiting.set(line, { line, first: at, last: at, count: 1 });
+        }
+        else {
+            this.push("other events");
+            return;
+        }
         this.schedule();
     }
     attach(send) {
         this.send = send;
         this.schedule();
     }
-    /** Sends what is waiting now; resolves when it is sent. */
+    /** Sends the summary of what is waiting now (on shutdown); resolves when it is sent. */
     flush() {
         if (this.timer)
             clearTimeout(this.timer);
         this.timer = undefined;
         const send = this.send;
-        if (!send || !this.waiting.length)
+        if (!send || !this.waiting.size)
             return this.sending;
-        const messages = pack(this.waiting.splice(0));
-        this.sending = this.sending.then(async () => {
-            for (const text of messages) {
-                await send(text).catch((e) => console.error(`${new Date().toISOString()} Logs channel: ${String(e)}`));
-            }
-        });
+        const text = summary([...this.waiting.values()]);
+        this.waiting = new Map();
+        this.sending = this.sending.then(() => send(text).catch((e) => console.error(`${new Date().toISOString()} Logs channel: ${String(e)}`)));
         return this.sending;
     }
     schedule() {
-        if (this.timer || !this.send || !this.waiting.length)
+        if (this.timer || !this.send || !this.waiting.size)
             return;
-        this.timer = setTimeout(() => void this.flush(), this.batchMs);
+        this.timer = setTimeout(() => void this.flush(), this.windowMs);
         this.timer.unref?.();
     }
 }
-/** Packs lines into as few code blocks as fit into a message each. */
-export function pack(lines) {
-    const messages = [];
-    let current = [];
+const hhmm = (d) => d.toISOString().slice(11, 16);
+/**
+ * One message for a window: a header with the time span and the number of events, then each kind of event once,
+ * in the order it first happened, with its time and ×n. What does not fit is counted at the end.
+ */
+export function summary(happenings) {
+    const total = happenings.reduce((n, h) => n + h.count, 0);
+    const from = happenings.reduce((a, h) => (h.first < a ? h.first : a), happenings[0].first);
+    const to = happenings.reduce((a, h) => (h.last > a ? h.last : a), happenings[0].last);
+    const header = `**${hhmm(from)}–${hhmm(to)} UTC** · ${total} event${total === 1 ? "" : "s"}`;
+    const lines = [];
     let size = 0;
-    for (const line of lines) {
-        const clean = line.replaceAll("```", "'''");
-        if (current.length && size + clean.length + 1 > MAX_CHARS) {
-            messages.push(block(current));
-            current = [];
-            size = 0;
+    let left = 0;
+    for (const h of happenings) {
+        const when = h.count > 1 && hhmm(h.first) !== hhmm(h.last) ? `${hhmm(h.first)}–${hhmm(h.last)}` : hhmm(h.first);
+        let line = `${when} ${h.line.replaceAll("```", "'''")}${h.count > 1 ? ` (×${h.count})` : ""}`;
+        if (line.length > 300)
+            line = `${line.slice(0, 299)}…`;
+        if (left || size + line.length + 1 > MAX_CHARS) {
+            left += h.count;
+            continue;
         }
-        current.push(clean);
-        size += clean.length + 1;
+        lines.push(line);
+        size += line.length + 1;
     }
-    if (current.length)
-        messages.push(block(current));
-    return messages;
+    if (left)
+        lines.push(`… and ${left} more`);
+    return `${header}\n\`\`\`\n${lines.join("\n")}\n\`\`\``;
 }
-const block = (lines) => `\`\`\`\n${lines.join("\n")}\n\`\`\``;
 /** One line per thing a member does with Carlos: a command, a button, a menu choice, a form. */
 export function describeInteraction(i) {
     const who = `${i.user.username} (${i.user.id})`;
