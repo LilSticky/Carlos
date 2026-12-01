@@ -5,7 +5,7 @@ import { suggestPeople } from "../cards/people.js";
 import { scheduleEmbed } from "../cards/schedule.js";
 import { readStats, statsEmbeds } from "../cards/stats.js";
 import { runExport, TEXTS, toMessages } from "../exports/exports.js";
-import { farmCard, farmOptions, farmsText, readFarmList, readHit, readRetrace } from "../farms/farms.js";
+import { farmCard, farmOptions, farmsText, readFarmList, readHit, readRetrace, RESOURCES } from "../farms/farms.js";
 import { assignName, claimName } from "../members/iam.js";
 import { suggestMembers } from "../members/members.js";
 import { SheetError } from "../sheet/sheet.js";
@@ -80,8 +80,11 @@ export async function connect(w) {
         else if (interaction.isButton() && updateUid(interaction.customId)) {
             void updateTracker(interaction, w).catch((e) => w.log(`Tracker update failed: ${String(e)}`));
         }
-        else if (interaction.isStringSelectMenu() && interaction.customId === FARM_MENU) {
+        else if (interaction.isStringSelectMenu() && isFarmMenu(interaction.customId)) {
             void pickFarm(interaction, w).catch((e) => w.log(`Farm menu failed: ${String(e)}`));
+        }
+        else if (interaction.isButton() && interaction.customId.startsWith(FARM_HIT)) {
+            void hitFarm(interaction, w).catch((e) => w.log(`Farm hit failed: ${String(e)}`));
         }
         else if (interaction.isButton() && interaction.customId.startsWith(RETRACE)) {
             void retrace(interaction, w).catch((e) => w.log(`Retrace failed: ${String(e)}`));
@@ -298,8 +301,15 @@ async function lead(interaction, w) {
         await showText(interaction, text, sub === "post", isOfficer, w);
     }
 }
+/** The three farm menus are "farm:grain", "farm:timber" and "farm:herb"; lists posted before them use "farm". */
 const FARM_MENU = "farm";
 const RETRACE = "retrace:";
+const FARM_HIT = "farmhit:";
+function isFarmMenu(customId) {
+    return customId === FARM_MENU || customId.startsWith(`${FARM_MENU}:`);
+}
+/** The public /farms list a farm was picked from, so Hit can redraw it. */
+const farmLists = new Map();
 /** Asks Alliance Members for one action (farms, tracker lookups); the answer, or the error text to show. */
 async function membersCall(action, args, read, w) {
     try {
@@ -315,19 +325,31 @@ async function membersCall(action, args, read, w) {
         return e instanceof SheetError ? e.message : "Something went wrong. Please try again.";
     }
 }
-/** The list and, while any farm is ready, the menu to pick the one you attack. */
+/** The list and, while farms are ready, a menu per resource (most grain, timber, herb) to pick the one you attack. */
 function farmsMessage(list) {
-    const options = farmOptions(list);
-    const components = options.length
-        ? [
-            new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(FARM_MENU).setPlaceholder("I attack this farm now").addOptions(options)),
-        ]
-        : [];
+    const components = RESOURCES.map((r) => ({ r, options: farmOptions(list, r) }))
+        .filter(({ options }) => options.length)
+        .map(({ r, options }) => new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`${FARM_MENU}:${r}`).setPlaceholder(`Most ${r}: I attack this farm`).addOptions(options)));
     return { content: toMessages([farmsText(list)], false)[0] ?? "", components };
 }
-/** The Gone? Retrace button under a farm (the farm's key rides in the button). */
-function retraceRow(key) {
-    return new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId((RETRACE + key).slice(0, 100)).setLabel("Gone? Retrace").setStyle(ButtonStyle.Secondary));
+/** The buttons under one farm: Hit while it is ready or held, and Gone? Retrace unless it is in an alliance (the key rides in them). */
+function farmButtons(f) {
+    const buttons = [];
+    if (f.status === "Ready" || f.status === "Reserved") {
+        buttons.push(new ButtonBuilder().setCustomId((FARM_HIT + f.key).slice(0, 100)).setLabel("Hit").setStyle(ButtonStyle.Danger));
+    }
+    if (f.status !== "Tagged") {
+        buttons.push(new ButtonBuilder().setCustomId((RETRACE + f.key).slice(0, 100)).setLabel("Gone? Retrace").setStyle(ButtonStyle.Secondary));
+    }
+    return buttons.length ? [new ActionRowBuilder().addComponents(buttons)] : [];
+}
+/** Redraws a public /farms list, when Carlos still knows it. */
+async function redrawFarms(message, w) {
+    if (!message)
+        return;
+    const list = await membersCall("farms", {}, readFarmList, w);
+    if (typeof list !== "string")
+        await message.edit({ ...farmsMessage(list), allowedMentions: NO_PINGS }).catch(() => undefined);
 }
 /** /farms: the farms without an alliance tag, for everyone in the channel, with the menu to pick one. */
 async function farms(interaction, w) {
@@ -339,8 +361,8 @@ async function farms(interaction, w) {
     await interaction.editReply({ ...farmsMessage(list), allowedMentions: NO_PINGS });
 }
 /**
- * The menu under /farms: the asker attacks that farm now. It goes on cooldown under their member name (so others
- * pick another), the list is redrawn, and a message with the farm and its Retrace button follows.
+ * A menu under /farms: the asker wants to attack that farm. It is reserved under their member name for a while
+ * (so others pick another), the list is redrawn, and a private message with the farm, Hit and Retrace follows.
  */
 async function pickFarm(interaction, w) {
     const member = w.upload.memberOf(interaction.user.id);
@@ -349,7 +371,7 @@ async function pickFarm(interaction, w) {
         return;
     }
     await interaction.deferUpdate();
-    const farm = await membersCall("hit", { key: interaction.values[0] ?? "", by: member }, readHit, w);
+    const farm = await membersCall("reserve", { key: interaction.values[0] ?? "", by: member }, readHit, w);
     const list = await membersCall("farms", {}, readFarmList, w);
     if (typeof list !== "string")
         await interaction.editReply({ ...farmsMessage(list), allowedMentions: NO_PINGS });
@@ -357,13 +379,34 @@ async function pickFarm(interaction, w) {
         await interaction.followUp({ content: farm, flags: MessageFlags.Ephemeral });
         return;
     }
-    w.log(`Farm ${farm.key} hit by ${member}.`);
+    farmLists.set(farm.key, interaction.message);
+    w.log(`Farm ${farm.key} reserved by ${member}.`);
+    const minutes = typeof list === "string" ? undefined : list.reserveMinutes;
     await interaction.followUp({
-        content: farmCard(farm, `Go! **${farm.player}** is yours.`),
-        components: [retraceRow(farm.key)],
+        content: farmCard(farm, `**${farm.player}** is reserved for you${minutes ? ` for ${minutes} minutes` : ""}.`),
+        components: farmButtons(farm),
         flags: MessageFlags.Ephemeral,
         allowedMentions: NO_PINGS,
     });
+}
+/** Hit under a picked farm: the asker attacks now, so it goes on cooldown under their name and the list is redrawn. */
+async function hitFarm(interaction, w) {
+    const member = w.upload.memberOf(interaction.user.id);
+    if (!member) {
+        await interaction.reply({ content: "Who are you in the game? Tell me once with **/iam**, then press Hit again.", flags: MessageFlags.Ephemeral });
+        return;
+    }
+    await interaction.deferUpdate();
+    const key = interaction.customId.slice(FARM_HIT.length);
+    const farm = await membersCall("hit", { key, by: member }, readHit, w);
+    if (typeof farm === "string") {
+        await interaction.followUp({ content: farm, flags: MessageFlags.Ephemeral });
+        return;
+    }
+    w.log(`Farm ${farm.key} hit by ${member}.`);
+    await interaction.editReply({ content: farmCard(farm, `Hit! **${farm.player}** is on cooldown now.`), components: farmButtons(farm), allowedMentions: NO_PINGS });
+    await redrawFarms(farmLists.get(farm.key), w);
+    farmLists.delete(farm.key);
 }
 /** Gone? Retrace: the tracker looks the player up live; the message shows where the farm went. */
 async function retrace(interaction, w) {
@@ -377,7 +420,7 @@ async function retrace(interaction, w) {
     w.log(`Farm ${key} retraced by ${interaction.user.id}: ${r.outcome}.`);
     await interaction.editReply({
         content: farmCard(r.farm, r.text),
-        components: r.outcome === "tagged" ? [] : [retraceRow(r.farm.key)],
+        components: farmButtons(r.farm),
         allowedMentions: NO_PINGS,
     });
 }
