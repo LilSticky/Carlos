@@ -83,7 +83,9 @@ export const MEMBER_HELP: readonly HelpEntry[] = [
       "the other pages: Squads (the four usual squads and their latest upgrades), Event Lineups (the lineup that did " +
       "best for each purpose or event, and for the Demon King which faction deals more), Gear (per hero: what they wear " +
       "against players and against monsters, the next star to buy; its menu suggests how to spread your pieces for PvP " +
-      "or PvE), Tech (every research tree and which to research next) and Raven (levels, epigraphs and gear). Press **Overview** " +
+      "or PvE), Skills (one squad at a time, picked from its menu: which skill to level next and each hero's skills in the " +
+      "order to level them, from the hero's **Skill** tab you posted), Tech (every research tree and which to research next) " +
+      "and Raven (levels, epigraphs and gear). Press **Overview** " +
       "to go back.\n\n" +
       "Did the reports get your squads wrong? Under Squads, press **Change squads**: it shows one squad at a " +
       "time (a button per squad). Pick its number in the game (a squad that has that number swaps with it; **Squad ?** means nobody showed it yet), or a hero to **Take out** and one to **Put in**, then press **Save** (or **Cancel**). Your squads " +
@@ -92,6 +94,7 @@ export const MEMBER_HELP: readonly HelpEntry[] = [
     examples: [
       ["/player", "Your combat card."],
       ["Squads, then Change squads", "Give a squad its number in the game, or swap a hero for another of your heroes."],
+      ["Skills, then pick a squad", "Which skill of that squad to level next."],
     ],
   },
   {
@@ -235,7 +238,7 @@ export const LEAD_HELP: readonly HelpEntry[] = [
     summary: "Any player's combat card, only to you",
     details:
       "Shows the combat card of any player, only to you: a member, or a player of another alliance seen in reports. " +
-      "The same card members see with **/player** for themselves: squads, Event Lineups, gear, tech and Raven, and " +
+      "The same card members see with **/player** for themselves: squads, Event Lineups, gear, skills, tech and Raven, and " +
       "**Change squads** to correct them. Type part of the name and pick from the suggestions; a menu below the card " +
       "shows the other names that matched.",
     examples: [

@@ -8,7 +8,7 @@ import {
   type ButtonInteraction,
   type StringSelectMenuInteraction,
 } from "discord.js";
-import { CARD_PAGES, cardPage, heroPool, PAGE_LABELS, pageAvailable, readCard, sideLabel, SQUAD_SLOTS, squadName, squadNumbers, usualSquads, type CardAnswer, type CardPage, type CardPlayer } from "../cards/card.js";
+import { CARD_PAGES, cardPage, heroPool, PAGE_LABELS, pageAvailable, readCard, sideLabel, skillsPage, skillsSquad, SQUAD_SLOTS, squadName, squadNames, squadNumbers, usualSquads, type CardAnswer, type CardPage, type CardPlayer } from "../cards/card.js";
 import { cardId, moveSquad, putHero, readCardId, squadOfHero, type Squads } from "../cards/squad-edit.js";
 import type { CallSheet } from "../exports/exports.js";
 import { fold } from "../members/members.js";
@@ -16,7 +16,8 @@ import { SheetError } from "../sheet/sheet.js";
 
 /**
  * /player: the card opens on its overview, with a button for each of the other pages (Squads, Event Lineups,
- * Gear, Tech, Raven); the button of the page shown turns into Overview. Under the squads, Change squads opens a
+ * Gear, Skills, Tech, Raven); the button of the page shown turns into Overview. Skills shows one squad at a time,
+ * picked from a menu. Under the squads, Change squads opens a
  * private editor for the player themselves and R4/R5, one squad at a time: its squad number (swapping with the squad that had it), or a hero swapped for another of the
  * player's heroes. The sheet stores that (Alliance Members, squadFix) and rebuilds the Squad Roster with it.
  */
@@ -78,27 +79,47 @@ async function busy(interaction: ButtonInteraction | StringSelectMenuInteraction
   await interaction.update({ components: rows as never });
 }
 
-/** The buttons for the pages; the one of the page shown leads back to the overview. */
-function pageRow(p: CardPlayer, page: CardPage): ActionRowBuilder<ButtonBuilder> {
-  const pages: CardPage[] = ["squads", "lineups", "gear", "tech", "raven"];
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    pages.map((x) =>
-      x === page || (x === "gear" && page.startsWith("gear"))
-        ? new ButtonBuilder().setCustomId(cardId("page", p.name, "overview")).setLabel(PAGE_LABELS.overview).setStyle(ButtonStyle.Primary)
-        : new ButtonBuilder()
-            .setCustomId(cardId("page", p.name, x))
-            .setLabel(PAGE_LABELS[x])
-            .setStyle(ButtonStyle.Secondary)
-            .setDisabled(!pageAvailable(p, x)),
-    ),
+/** The buttons for the pages, three per row; the one of the page shown leads back to the overview. */
+function pageRows(p: CardPlayer, page: CardPage): ActionRowBuilder<ButtonBuilder>[] {
+  const pages: CardPage[] = ["squads", "lineups", "gear", "skills", "tech", "raven"];
+  const same = (x: CardPage) => x === page || (x === "gear" && page.startsWith("gear")) || (x === "skills" && skillsSquad(page) > 0);
+  const buttons = pages.map((x) =>
+    same(x)
+      ? new ButtonBuilder().setCustomId(cardId("page", p.name, "overview")).setLabel(PAGE_LABELS.overview).setStyle(ButtonStyle.Primary)
+      : new ButtonBuilder()
+          .setCustomId(cardId("page", p.name, x))
+          .setLabel(PAGE_LABELS[x])
+          .setStyle(ButtonStyle.Secondary)
+          .setDisabled(!pageAvailable(p, x)),
   );
+  return [buttons.slice(0, 3), buttons.slice(3)].map((b) => new ActionRowBuilder<ButtonBuilder>().addComponents(b));
 }
 
 /** A page of the card with its buttons, and the menu to switch to the other matches (only on the asker's copy). */
 export function cardMessage(card: CardAnswer, page: CardPage, withMenu: boolean): { embeds: APIEmbed[]; components: Row[] } {
   const p = card.player;
   if (!p) return { embeds: [], components: [] };
-  const components: Row[] = [pageRow(p, page)];
+  const components: Row[] = [...pageRows(p, page)];
+  const names = squadNames(p);
+  if (skillsSquad(page) > 0 && names.length > 1) {
+    const shown = Math.min(skillsSquad(page), names.length);
+    const squads = usualSquads(p);
+    components.push(
+      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(cardId("view", p.name))
+          .setPlaceholder("Show the skills of another squad")
+          .addOptions(
+            names.slice(0, SQUAD_SLOTS).map((name, i) => ({
+              label: name.slice(0, 100),
+              value: skillsPage(i + 1),
+              description: (squads[i] ?? []).join(", ").slice(0, 100) || "No heroes",
+              default: i + 1 === shown,
+            })),
+          ),
+      ),
+    );
+  }
   if (page.startsWith("gear") && pageAvailable(p, "gearPvp")) {
     const views: CardPage[] = ["gear", "gearPvp", "gearPve"];
     const what: Record<string, string> = { gear: "What each hero wears now", gearPvp: "Best spread against players", gearPve: "Best spread against monsters" };

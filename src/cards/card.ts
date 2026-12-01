@@ -2,6 +2,7 @@ import type { APIEmbed, APIEmbedField } from "discord.js";
 import { z } from "zod";
 import { cut, dayMonth, percent, short } from "./format.js";
 import { gearFields, gearPiece, nextStar, optimizeFields, setEvidence, type GearUse } from "./gear.js";
+import { skillFields, skillLevels, type SkillHero } from "./skills.js";
 import { epigraphLines, nextStage, ravenGearLines, readEpigraphs } from "./raven.js";
 import { techAdvice } from "./tech.js";
 
@@ -77,7 +78,14 @@ const knownHero = z.object({
   gearQuality: str,
   gearStars: str,
   skills: str,
+  /** The day of the latest battle report that showed the hero's skills. */
+  skillsSeen: str,
   seen: str,
+  /** The hero's own Skill tab: auto attack/active/ultimate/passive/support levels, their stars, the day, the level cap shown. */
+  skillPage: str,
+  skillPageStars: str,
+  skillPageSeen: str,
+  skillCap: num,
 });
 
 /** The Raven as last seen in reports; gear: the levels of its eight pieces; heroAtk/Def/Hp: its boost to every hero. */
@@ -204,7 +212,7 @@ export function gearText(gear: string | undefined, quality: string | undefined):
 }
 
 /** The pages of a player card: the overview first, the others behind a button each. */
-export const CARD_PAGES = ["overview", "squads", "lineups", "gear", "tech", "raven", "gearPvp", "gearPve"] as const;
+export const CARD_PAGES = ["overview", "squads", "lineups", "gear", "skills", "tech", "raven", "gearPvp", "gearPve", "skills2", "skills3", "skills4"] as const;
 export type CardPage = (typeof CARD_PAGES)[number];
 export const PAGE_LABELS: Record<CardPage, string> = {
   overview: "Overview",
@@ -215,7 +223,18 @@ export const PAGE_LABELS: Record<CardPage, string> = {
   raven: "Raven",
   gearPvp: "Gear for PvP",
   gearPve: "Gear for PvE",
+  skills: "Skills",
+  skills2: "Skills",
+  skills3: "Skills",
+  skills4: "Skills",
 };
+
+/** The Skills page shows one usual squad: "skills" the first, "skills2" the second and so on (place in usualSquads). */
+export function skillsSquad(page: CardPage): number {
+  const m = /^skills(\d)?$/.exec(page);
+  return m ? Number(m[1] ?? 1) : 0;
+}
+export const skillsPage = (i: number): CardPage => (i <= 1 ? "skills" : (`skills${i}` as CardPage));
 
 const colorOf = (p: CardPlayer) => (p.member ? COLORS.ours : COLORS.theirs);
 const lines = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join("\n");
@@ -581,6 +600,36 @@ function optimizeEmbed(p: CardPlayer, use: GearUse): APIEmbed {
   };
 }
 
+/**
+ * The skills of one usual squad (`i`, 1-based): which skill levels to raise next and each hero's skills in the order
+ * the guides level them, with the levels of the hero's own Skill tab, or of battle reports where there is none.
+ */
+function skillsEmbed(p: CardPlayer, i: number): APIEmbed {
+  const squads = usualSquads(p);
+  const n = i >= 1 && i <= squads.length ? i : 1;
+  const known = new Map((p.intel?.heroes ?? []).map((h) => [h.hero.toLowerCase(), h]));
+  const roles = new Map((p.intel?.gear ?? []).map((g) => [g.hero.toLowerCase(), g.role]));
+  const squad: SkillHero[] = (squads[n - 1] ?? []).map((name) => {
+    const h = known.get(name.toLowerCase());
+    return { hero: name, stars: h?.stars, role: roles.get(name.toLowerCase()), skillPage: h?.skillPage, skillPageSeen: h?.skillPageSeen, skillCap: h?.skillCap, skills: h?.skills, skillsSeen: h?.skillsSeen };
+  });
+  const seen = squad.map((h) => h.skillPageSeen ?? "").sort().pop();
+  const missing = squad.filter((h) => !skillLevels(h)).length;
+  const fromReports = squad.filter((h) => skillLevels(h)?.source === "battle").length;
+  const count = (k: number, what: string) => `${k === squad.length ? (k === 1 ? "The hero" : "All heroes") : `${k} of ${squad.length} heroes`} ${k === 1 ? "has" : "have"} ${what}`;
+  return {
+    color: colorOf(p),
+    title: `${p.name} · Skills · ${squadNames(p)[n - 1] ?? `Squad ${n}`}`,
+    description: lines(
+      "-# From player guides: every skill of the squad to Lv 10 first (tanks and supports leave the auto attack), then the damage dealers' key skills to Lv 30, then their other skills, the support's, the tanks'. Stars set the highest level a skill can reach.",
+      missing > 0 && `-# ${count(missing, "no skill levels yet")}: open the hero from the Hero roster, tab **Skill**, and post the screenshot in the upload channel.`,
+      fromReports > 0 && `-# ${count(fromReports, "levels only from battle reports")}, which show skills small and are easily misread: the Skill tab from the Hero roster is more exact.`,
+    ),
+    fields: skillFields(squad).slice(0, 25),
+    footer: seen ? { text: `Latest Skill tab: ${seen}` } : undefined,
+  } as APIEmbed;
+}
+
 /** The research trees: what is done, every tree, and where to put research time and resources next. */
 function techEmbed(p: CardPlayer): APIEmbed {
   const trees = p.intel?.techTrees ?? [];
@@ -643,6 +692,12 @@ export function pageAvailable(p: CardPlayer, page: CardPage): boolean {
     case "gearPvp":
     case "gearPve":
       return (i?.gear ?? []).length > 0 && usualSquads(p).length > 0;
+    case "skills":
+      return usualSquads(p).length > 0;
+    case "skills2":
+    case "skills3":
+    case "skills4":
+      return usualSquads(p).length >= skillsSquad(page);
     case "tech":
       return (i?.techTrees ?? []).length > 0;
     case "raven":
@@ -663,6 +718,10 @@ export function cardPage(answer: CardAnswer, page: CardPage): APIEmbed[] {
     raven: () => ravenEmbed(p),
     gearPvp: () => optimizeEmbed(p, "PvP"),
     gearPve: () => optimizeEmbed(p, "PvE"),
+    skills: () => skillsEmbed(p, 1),
+    skills2: () => skillsEmbed(p, 2),
+    skills3: () => skillsEmbed(p, 3),
+    skills4: () => skillsEmbed(p, 4),
   };
   return [build[page]()];
 }

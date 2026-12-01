@@ -60,7 +60,7 @@ export const SCREENSHOT_GROUPS: readonly { key: string; title: string; kinds: re
     title: "What to screenshot: your own squads, heroes and soldiers",
     kinds: [
       { key: "squads", name: "Squad overview", how: "Triangular Arena (every second week): the screen with all your squads and their Squad Might." },
-      { key: "hero", name: "Hero page", how: "Open a hero. Send the tabs **Stats**, **Stars** and **Skill**." },
+      { key: "hero", name: "Hero page", how: "Open a hero. Send the tabs **Stats**, **Stars** and **Skill**. The Skill tab tells **/player** which skill to level next." },
       { key: "roster", name: "Hero list", how: "Hero screen, tab **All**. Scroll and send each part." },
       { key: "barracks", name: "Barracks", how: "The Barracks window with your soldiers per tier. Once a day it earns 5 points, more on the days Carlos posts a combat readiness check." },
       { key: "epigraph", name: "Raven Epigraph", how: "Tap one epigraph: its info window." },

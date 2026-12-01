@@ -199,6 +199,34 @@ describe("card pages", () => {
     ]);
   });
 
+  it("shows the skills of one squad at a time, from the heroes' Skill tabs or else battle reports", () => {
+    const s = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[]; heroes: unknown[] } } };
+    s.player.intel.roster = [
+      { group: "Usual squads", setup: "Squad 1", heroes: "Annie 140 10*, Ulfrid 140 10*" },
+      { group: "Usual squads", setup: "Squad 3", heroes: "Marlena 140 10*" },
+    ];
+    s.player.intel.heroes = [
+      { hero: "Annie", stars: 10, skillPage: "6/7/12/6/1", skillPageSeen: "2026-11-30", skillCap: 30 },
+      { hero: "Ulfrid", stars: 10, skills: "10/15/10/10" },
+      { hero: "Marlena", stars: 10, skillPage: "20/20/20/20/1" },
+    ];
+    const c = readCard(s)!;
+    expect(pageAvailable(c.player!, "skills")).toBe(true);
+    expect(pageAvailable(c.player!, "skills2")).toBe(true);
+    expect(pageAvailable(c.player!, "skills3")).toBe(false);
+    const [first] = cardPage(c, "skills");
+    expect(first?.title).toBe("Alpha · Skills · Squad 1");
+    expect(first?.fields?.map((x) => x.name)).toEqual(["Level next", "Annie · Carry · 10★", "Ulfrid · Tank · 10★"]);
+    expect(first?.fields?.[0]?.value).toMatch(/^1\. \*\*Annie\*\* · Surprise Gift \(active\) Lv 7 → 10/);
+    expect(first?.description).toMatch(/1 of 2 heroes has levels only from battle reports/);
+    expect(first?.description).not.toMatch(/no skill levels yet/);
+    expect(first?.fields?.[2]?.value).toMatch(/Lunar Howl \(active\) · Lv \*\*15\*\*/);
+    expect(first?.footer?.text).toBe("Latest Skill tab: 2026-11-30");
+    const [second] = cardPage(c, "skills2");
+    expect(second?.title).toBe("Alpha · Skills · Squad 3");
+    expect(second?.fields?.map((x) => x.name)).toEqual(["Level next", "Marlena · Carry · 10★"]);
+  });
+
   it("keeps every page within Discord's limits", () => {
     const full = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[]; setups: unknown[]; heroes: unknown[] } } };
     const heroes = "Hero Alpha 140 8*, Hero Bravo 140 10*, Hero Charlie 135 7*, Hero Delta 130 6*, Hero Echo 128 5*";
@@ -211,7 +239,7 @@ describe("card pages", () => {
     );
     full.player.intel.heroes = Array.from({ length: 30 }, (_, i) => ({ hero: `Hero Number ${i}`, level: 140, gear: "60/60/60/60", gearQuality: "red/red/red/red", gearStars: "5/5/5/5" }));
     const c = readCard(full)!;
-    for (const page of ["overview", "squads", "lineups", "gear", "tech", "raven"] as const) {
+    for (const page of ["overview", "squads", "lineups", "gear", "skills", "skills4", "tech", "raven"] as const) {
       for (const e of cardPage(c, page)) {
         expect(embedText(e)).toBeLessThan(6000);
         expect((e.fields ?? []).length).toBeLessThanOrEqual(25);
