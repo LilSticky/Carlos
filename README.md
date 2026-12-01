@@ -57,7 +57,9 @@ Every sheet has its own web app, and Carlos sends `{ secret, action, ... }` to i
 - `Bot.js` in the Undead Siege sheet (`SIEGE_URL`): Carlos posts the invitation with its Participate and Stay
   out buttons before each siege of the Event Calendar, signs up (or off) whoever presses them (their `/iam` name)
   and posts the defense plan before the start, mentioning the members who send squads. `/lead siege` makes and
-  posts the plan at any time.
+  posts the plan at any time. 45 minutes after the start Carlos posts a result card: its Report result button opens
+  a form for the last wave the member's sanctuary held and who they reinforced, stored in the sheet's Results tab
+  (actions `results`, `result`). `/lead siege-results` posts that card at any time.
 - KvK Planning (`KVK_URL`, actions `kvkNext`, `kvkAnswer`, `kvkReadiness`): before each Day VI battle Carlos posts
   the KvK vote card with Participate, Stay out and Don't know yet (stored as Maybe). Answers go into the sheet's Discord Votes tab and win over the
   imported in-game vote. When Day VI starts the card closes and Carlos posts the KvK Readiness card.

@@ -33,12 +33,12 @@ import { buildCommands, faqText, leadText, WHISPER_OPTIONS, wantsHelp } from "./
 import { findHelp, helpDetails, helpOverview } from "./help.js";
 import { canRetryUpload, exportText, iamText, linkText, overlayText, uploadText } from "./texts.js";
 import { overlayKey } from "../overlay/overlay.js";
-import { SIEGE_BUTTON, SIEGE_LEAVE } from "../siege/siege.js";
+import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_RESULT } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard, type KvkDeps } from "./kvk-board.js";
 import { startDailyBoard, type DailyDeps } from "./daily-board.js";
 import { startQuestBoard, type QuestDeps } from "./quest-board.js";
 import { announce, HERE } from "./announce.js";
-import { siegeButton, siegeNow, startSiegeBoard, type SiegeDeps } from "./siege-board.js";
+import { siegeButton, siegeNow, siegeResultButton, siegeResultForm, siegeResultsNow, startSiegeBoard, type SiegeDeps } from "./siege-board.js";
 import {
   allianceEmbed,
   allianceNotFoundText,
@@ -140,6 +140,10 @@ export async function connect(w: Wiring): Promise<Client> {
       void kvkButton(interaction, w.kvk).catch((e: unknown) => w.log(`KvK answer failed: ${String(e)}`));
     } else if (interaction.isButton() && (interaction.customId.startsWith(SIEGE_BUTTON) || interaction.customId.startsWith(SIEGE_LEAVE)) && w.siege) {
       void siegeButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege sign-up failed: ${String(e)}`));
+    } else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_RESULT) && w.siege) {
+      void siegeResultButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege result form failed: ${String(e)}`));
+    } else if (interaction.isModalSubmit() && interaction.customId.startsWith(SIEGE_FORM) && w.siege) {
+      void siegeResultForm(interaction, w.siege).catch((e: unknown) => w.log(`Siege result failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(RETRY_UPLOAD)) {
       void retryUpload(interaction, w).catch((e: unknown) => w.log(`Upload retry failed: ${String(e)}`));
     } else if (interaction.isChatInputCommand() && (interaction.commandName === FUCKOFF || sulking(interaction, w))) {
@@ -323,6 +327,8 @@ async function lead(interaction: ChatInputCommandInteraction, w: Wiring): Promis
     await showCard(interaction, interaction.options.getString("name", true).trim(), true, w);
   } else if (sub === "siege" && w.siege) {
     await siegeNow(interaction, w.siege);
+  } else if (sub === "siege-results" && w.siege) {
+    await siegeResultsNow(interaction, w.siege);
   } else {
     const text = leadText(sub, interaction.options.getString("what") ?? interaction.options.getString("which"));
     if (!text) {

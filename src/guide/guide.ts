@@ -157,7 +157,8 @@ export function guidePosts(ctx: GuideContext): GuidePost[] {
   if (ctx.sheets.siege) {
     announced.push(
       "## Undead Siege\nBefore each siege: press **Participate**, or **Stay out** if your plans change. Shortly before the start " +
-        "Carlos posts the defense plan. If you are mentioned, send your squads.",
+        "Carlos posts the defense plan. If you are mentioned, send your squads. After the siege Carlos asks how it went: press " +
+        "**Report result** and tell up to which wave your sanctuary held and who you reinforced.",
     );
   }
   if (ctx.sheets.members) {

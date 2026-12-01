@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { dueNow, inviteEmbed, planEmbeds, planHelpers, readJoin, readNext, readPlan, type NextSiege } from "./siege.js";
+import {
+  dueNow,
+  inviteEmbed,
+  planEmbeds,
+  planHelpers,
+  readHeld,
+  readJoin,
+  readNext,
+  readPlan,
+  readResult,
+  readResults,
+  resultEmbed,
+  resultFields,
+  resultReply,
+  type NextSiege,
+} from "./siege.js";
 
 const next: NextSiege = {
   run: "2026-11-26 20:00",
@@ -33,6 +48,52 @@ describe("dueNow", () => {
     expect(dueNow(next, none, at("2026-11-26T22:05:00Z"))).toBe("plan");
     expect(dueNow(next, { inviteMessageId: "1", planPosted: true }, at("2026-11-26T21:55:00Z"))).toBeNull();
     expect(dueNow(next, none, at("2026-11-26T22:30:00Z"))).toBeNull();
+  });
+  it("asks how it went once the waves are through, once, also when the plan was missed", () => {
+    const planned = { inviteMessageId: "1", planPosted: true };
+    expect(dueNow(next, planned, at("2026-11-26T22:44:00Z"))).toBeNull();
+    expect(dueNow(next, planned, at("2026-11-26T22:45:00Z"))).toBe("result");
+    expect(dueNow(next, none, at("2026-11-26T23:30:00Z"))).toBe("result");
+    expect(dueNow(next, { ...planned, resultPosted: true }, at("2026-11-26T23:30:00Z"))).toBeNull();
+  });
+});
+
+describe("the result", () => {
+  const results = { run: next.run, start: next.start.toISOString(), stage: 7, answered: 3, attacked: 73 };
+
+  it("reads which siege the members report on", () => {
+    expect(readResults(results)).toEqual({ ...results, start: next.start });
+    expect(readResults({ run: null })).toBeNull();
+    expect(readResults({ run: "x" })).toBeUndefined();
+  });
+
+  it("takes a wave from 0 to 20, an empty field, and nothing else", () => {
+    expect(readHeld(" 18 ")).toBe(18);
+    expect(readHeld("0")).toBe(0);
+    expect(readHeld("20")).toBe(20);
+    expect(readHeld("")).toBeNull();
+    expect(readHeld("   ")).toBeNull();
+    for (const bad of ["21", "-1", "1.5", "all", "18 waves", "100"]) expect(readHeld(bad), bad).toBeUndefined();
+  });
+
+  it("asks on a card that names the siege and counts the answers", () => {
+    const e = resultEmbed(readResults(results)!);
+    expect(e.title).toBe("Undead Siege - Stage 7: how did it go?");
+    expect(e.description).toContain("**Report result**");
+    expect(e.description).toContain(`<t:${next.start.getTime() / 1000}:F>`);
+    expect(e.fields).toEqual([{ name: "Answers so far", value: "3 members" }]);
+    expect(resultFields(1)).toEqual([{ name: "Answers so far", value: "1 member" }]);
+  });
+
+  it("tells the member what was saved, against the plan", () => {
+    const saved = { run: next.run, member: "Ann", held: 18, reinforced: "", forecast: 20, answered: 4, attacked: 73 };
+    expect(readResult(saved)).toEqual(saved);
+    expect(readResult({ ...saved, held: "18" })).toBeUndefined();
+    expect(resultReply(saved)).toContain("Saved, Ann: your sanctuary held up to wave 18 (the plan expected 20).");
+    expect(resultReply({ ...saved, held: 20 })).toContain("held all 20 waves - exactly what the plan expected");
+    expect(resultReply({ ...saved, forecast: null })).toContain("up to wave 18. Thank you!");
+    expect(resultReply({ ...saved, held: null, forecast: null, reinforced: "Bo, Cy" })).toContain("Saved, Ann: you reinforced Bo, Cy.");
+    expect(resultReply({ ...saved, reinforced: "Bo" })).toContain("(the plan expected 20); you reinforced Bo.");
   });
 });
 

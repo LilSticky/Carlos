@@ -76,19 +76,25 @@ export function readPlan(raw: unknown): SiegePlan | undefined {
 export interface SiegePosts {
   readonly inviteMessageId: string | null;
   readonly planPosted: boolean;
+  /** The "how did it go" card with its Report result button. */
+  readonly resultPosted?: boolean;
 }
 
 /** How long after the start a missed plan is still posted (the first waves take a while). */
 export const PLAN_GRACE_MS = 15 * 60_000;
+/** How long after the start Carlos asks how it went: the 20 waves are through by then. */
+export const RESULT_AFTER_MS = 45 * 60_000;
 
 /**
  * What is due now: the invitation from its time until the start (unless the plan is out already), the plan from
- * its time until shortly after the start.
+ * its time until shortly after the start, the result card once the waves are through (for as long as the sheet
+ * still names this siege as the next one).
  */
-export function dueNow(next: NextSiege, posts: SiegePosts, now: Date): "invite" | "plan" | null {
+export function dueNow(next: NextSiege, posts: SiegePosts, now: Date): "invite" | "plan" | "result" | null {
   const t = now.getTime();
   if (!posts.planPosted && t >= next.planAt.getTime() && t < next.start.getTime() + PLAN_GRACE_MS) return "plan";
   if (!posts.inviteMessageId && !posts.planPosted && t >= next.inviteAt.getTime() && t < next.start.getTime()) return "invite";
+  if (!posts.resultPosted && t >= next.start.getTime() + RESULT_AFTER_MS) return "result";
   return null;
 }
 
@@ -223,6 +229,92 @@ export function planEmbeds(plan: SiegePlan): PlanEmbed[] {
   const footer = { text: `Positions: ${plan.positions} (server time). Every member's waves are in the Undead Siege sheet.` };
   embeds[embeds.length - 1] = { ...embeds[embeds.length - 1]!, footer };
   return embeds.slice(0, 10);
+}
+
+// ---------- after the siege: what really happened ----------
+
+/** The Report result button under the result card, and the form it opens; both carry the siege's key. */
+export const SIEGE_RESULT = "siege-result:";
+export const SIEGE_FORM = "siege-form:";
+/** The two fields of the form. */
+export const FORM_HELD = "held";
+export const FORM_REINFORCED = "reinforced";
+
+const resultsAnswer = z.union([
+  z.object({ run: z.null() }),
+  z.object({ run: z.string().min(1), start: iso, stage: z.number().nullable(), answered: z.number(), attacked: z.number() }),
+]);
+/** The siege the members report on, and how many have answered. */
+export interface SiegeResults {
+  readonly run: string;
+  readonly start: Date;
+  readonly stage: number | null;
+  readonly answered: number;
+  readonly attacked: number;
+}
+/** The sheet's `results` answer: the siege, null when none has started yet, undefined when unreadable. */
+export function readResults(raw: unknown): SiegeResults | null | undefined {
+  const p = resultsAnswer.safeParse(raw);
+  if (!p.success) return undefined;
+  return p.data.run === null ? null : (p.data as SiegeResults);
+}
+
+const resultAnswer = z.object({
+  run: z.string(),
+  member: z.string(),
+  held: z.number().nullable(),
+  reinforced: z.string(),
+  forecast: z.number().nullable(),
+  answered: z.number(),
+  attacked: z.number(),
+});
+export type ResultAnswer = z.infer<typeof resultAnswer>;
+export function readResult(raw: unknown): ResultAnswer | undefined {
+  const p = resultAnswer.safeParse(raw);
+  return p.success ? p.data : undefined;
+}
+
+/**
+ * What a member typed as the last wave their sanctuary held: a whole number from 0 to 20, `null` for an empty
+ * field (not attacked, or nothing to say), `undefined` for anything else.
+ */
+export function readHeld(text: string): number | null | undefined {
+  const t = text.trim();
+  if (!t) return null;
+  if (!/^\d{1,2}$/.test(t)) return undefined;
+  const n = Number(t);
+  return n <= WAVES ? n : undefined;
+}
+
+const answersField = (answered: number) => ({ name: "Answers so far", value: answered === 1 ? "1 member" : `${answered} members` });
+
+/** The card Carlos posts when the waves are through: what to tell, and the Report result button below it. */
+export function resultEmbed(r: SiegeResults) {
+  const stage = r.stage ? ` - Stage ${r.stage}` : "";
+  return {
+    title: `Undead Siege${stage}: how did it go?`,
+    color: GREEN,
+    description: [
+      `The siege of ${stamp(r.start, "F")} is over. Thank you all for defending and reinforcing.`,
+      "Press **Report result** and tell us two things: up to which wave your sanctuary held (20 = all of them), and who you reinforced. " +
+        "Not attacked? Leave the wave empty and only name who you reinforced.",
+      "Your answers show how close the plan was, so the next one fits better. You can press it again to correct an answer.",
+    ].join("\n\n"),
+    fields: [answersField(r.answered)],
+  };
+}
+/** The fields of the result card after another answer came in. */
+export const resultFields = (answered: number) => [answersField(answered)];
+
+/** What Carlos tells the member after storing their report. */
+export function resultReply(a: ResultAnswer): string {
+  const parts: string[] = [];
+  if (a.held !== null) {
+    const plan = a.forecast === null ? "" : a.forecast === a.held ? " - exactly what the plan expected" : ` (the plan expected ${a.forecast})`;
+    parts.push(a.held >= WAVES ? `your sanctuary held all ${WAVES} waves${plan}` : `your sanctuary held up to wave ${a.held}${plan}`);
+  }
+  if (a.reinforced) parts.push(`you reinforced ${a.reinforced}`);
+  return `Saved, ${a.member}: ${parts.join("; ")}. Thank you! Press **Report result** again if something is wrong.`;
 }
 
 /** The helpers of a plan, for the mention line. */

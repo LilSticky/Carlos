@@ -62,6 +62,7 @@ here, not with the member commands.
 | `/lead stats name` | All numbers of one member | Statistics `stats` |
 | `/lead player name` | Any player's combat card (members and players seen in reports), only to the officer, with the menu to the other matches and *Change squads* | Statistics `card`, `people` for autocomplete; Members `squadFix` |
 | `/lead siege` | Makes the Undead Siege defense plan now and posts it in this channel (Carlos also posts the invitation and the plan by itself in `ANNOUNCE_CHANNEL_ID`) | Undead Siege `next`, `plan` |
+| `/lead siege-results` | Posts the result card of the Undead Siege that started last in this channel: its **Report result** button opens a form (last wave the sanctuary held, who they reinforced), stored in the sheet's Results tab. Carlos posts the card by itself in `ANNOUNCE_CHANNEL_ID` 45 minutes after the start | Undead Siege `results`, `result` |
 | `/lead auto …` | *Later:* switch the daily caravan post and the driver DMs on or off and pick the channel | new |
 
 ## Build slices
