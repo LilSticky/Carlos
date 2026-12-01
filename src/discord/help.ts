@@ -67,10 +67,11 @@ export const MEMBER_HELP: readonly HelpEntry[] = [
     sheet: "members",
     summary: "Players without an alliance tag with lots of resources",
     details:
-      "Lists farms: players without an alliance tag worth attacking. Pick the one you attack from the menu: it goes on " +
-      "cooldown under your name, so nobody else hits it at the same time, and Carlos shows where it is. Not there any " +
-      "more? Press **Gone? Retrace** and the tracker looks for where it went.",
-    examples: [["/farms", "Shows the list. Pick a farm below it before you attack."]],
+      "Lists farms: players without an alliance tag worth attacking, with the most grain, the most timber and the most " +
+      "herb. Pick the one you want from one of the three menus: it is reserved under your name for 15 minutes, so " +
+      "nobody else takes it, and Carlos shows where it is. Press **Hit** when you attack: it goes on cooldown. Not " +
+      "there any more? Press **Gone? Retrace** and the tracker looks for where it went.",
+    examples: [["/farms", "Shows the list. Pick a farm in a menu below it, then press Hit when you attack."]],
   },
   {
     name: "player",

@@ -24,8 +24,9 @@ The full command plan, with who sees what, is in `COMMANDS.md`.
   send them with the overlay app's page macro, straight to Alliance Members. Carlos reads no videos.
 - **/player `name`**: a player's combat card from Alliance Statistics, for members and players seen in
   reports. No AD scores, donations or other member numbers.
-- **/farms**: players without an alliance tag with lots of resources, from scout reports. Pick the one you
-  attack: it goes on cooldown under your name. Not there any more? **Gone? Retrace** asks the tracker where it went.
+- **/farms**: players without an alliance tag with lots of resources, from scout reports, in three lists and menus:
+  most grain, most timber, most herb. Picking one reserves it under your name for 15 minutes; **Hit** puts it on
+  cooldown. Not there any more? **Gone? Retrace** asks the tracker where it went.
 - **/rotation**: this week's coachman schedule as a card, set-up times in each reader's own time, for everyone in the channel (a draft stays hidden from
   members). Not /schedule, because Discord's own /schedule hides an app's command of that name.
 - **/faq** `topic`: the driver guide or the house rules, only to the asker. The alliance messages (schedule,

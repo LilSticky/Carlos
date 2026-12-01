@@ -17,10 +17,15 @@ const luzia: Farm = {
   by: "",
   readyAt: null,
   note: "",
+  reservedBy: "",
+  reservedUntil: null,
 };
 const kharap: Farm = { ...luzia, key: "330|kharap", player: "kharap", total: 207_000_000, status: "Cooldown", readyAt: "2026-11-25 04:00", by: "Ali", hits: 1 };
 const gone: Farm = { ...luzia, key: "330|gone", player: "Gone1", status: "Gone" };
-const list: FarmList = { farms: [luzia, kharap, gone], cooldownHours: 8 };
+const held: Farm = { ...luzia, key: "330|held", player: "Held1", status: "Reserved", reservedBy: "Bea", reservedUntil: "2026-11-25 04:15" };
+// richest in timber, poorer in grain and herb than Luzia1
+const woody: Farm = { ...luzia, key: "330|woody", player: "Woody", grain: 10_000_000, timber: 300_000_000, herb: null };
+const list: FarmList = { farms: [luzia, kharap, gone], cooldownHours: 8, reserveMinutes: 15 };
 
 describe("short", () => {
   it("keeps the game's units", () => {
@@ -35,6 +40,9 @@ describe("short", () => {
 describe("reading the sheet's answers", () => {
   it("reads the list, a hit and a retrace", () => {
     expect(readFarmList(list)).toEqual(list);
+    // a sheet without reservations yet
+    const { reservedBy: _b, reservedUntil: _u, ...old } = luzia;
+    expect(readFarmList({ farms: [old], cooldownHours: 8 })).toEqual({ farms: [luzia], cooldownHours: 8, reserveMinutes: 15 });
     expect(readHit({ farm: kharap })).toEqual(kharap);
     expect(readRetrace({ farm: luzia, outcome: "moved", text: "moved" })?.outcome).toBe("moved");
   });
@@ -45,42 +53,52 @@ describe("reading the sheet's answers", () => {
   });
 });
 
+const of = (...farms: Farm[]): FarmList => ({ farms, cooldownHours: 8, reserveMinutes: 15 });
+
 describe("farmsText", () => {
-  it("lists ready and cooldown farms and counts the gone ones", () => {
-    const text = farmsText(list);
-    expect(text).toContain("1 ready, 1 on cooldown, 1 gone or tagged");
+  it("lists the richest ready farms per resource, with the resources split and no total", () => {
+    const text = farmsText(of(luzia, woody, held, kharap, gone));
+    expect(text).toContain("2 ready, 1 reserved, 1 on cooldown, 1 gone or tagged");
     expect(text).toContain("rests a farm for 8 h");
-    expect(text).toContain("1. **Luzia1** 360M (grain 144M · timber 102M · herb 114M) · power 12.3M");
-    expect(text).toContain("#330 X:749 Y:920 · ready, scout 2026-11-19 19:03");
-    expect(text).toContain("cooldown until 2026-11-25 04:00 (hit by Ali)");
+    expect(text).toContain("**Most grain**\n1. **Luzia1** grain 144M · timber 102M · herb 114M · power 12.3M\n   #330 X:749 Y:920 · scout 2026-11-19 19:03\n2. **Woody**");
+    expect(text).toContain("**Most timber**\n1. **Woody** grain 10M · timber 300M · power 12.3M");
+    expect(text).toContain("**Most herb**\n1. **Luzia1**");
+    expect(text).not.toMatch(/Most herb[^*]*\*\*Woody/);
+    expect(text).not.toContain("360M");
+    expect(text).toContain("**Reserved**: Held1 by Bea until 04:15");
+    expect(text).toContain("**On cooldown**: kharap until 04:00 (Ali)");
     expect(text).not.toContain("Gone1");
-    expect(text).toContain("Pick the farm");
+    expect(text).toContain("reserved for you for 15 minutes");
   });
-  it("leaves out resources and power the report did not show", () => {
-    expect(farmsText({ farms: [{ ...luzia, timber: null, power: null }], cooldownHours: 8 })).toContain("(grain 144M · herb 114M)\n");
+  it("shows the first ones per resource", () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...luzia, key: `k${i}`, player: `P${i}`, grain: 100 - i }));
+    const text = farmsText(of(...many), 4);
+    expect(text).toContain("4. **P3**");
+    expect(text).not.toContain("**P4**");
   });
-  it("shows the first ones and counts the rest", () => {
-    const many = Array.from({ length: 20 }, (_, i) => ({ ...luzia, key: `k${i}`, player: `P${i}` }));
-    const text = farmsText({ farms: many, cooldownHours: 8 }, 15);
-    expect(text).toContain("15. **P14**");
-    expect(text).not.toContain("**P15**");
-    expect(text).toContain("and 5 more");
+  it("names only a few farms on hold and counts the rest", () => {
+    const cooling = Array.from({ length: 7 }, (_, i) => ({ ...kharap, key: `c${i}`, player: `C${i}` }));
+    expect(farmsText(of(...cooling))).toContain("C4 until 04:00 (Ali) and 2 more");
   });
   it("says why the list is empty", () => {
-    expect(farmsText({ farms: [], cooldownHours: 8 })).toContain("scout reports");
-    expect(farmsText({ farms: [gone], cooldownHours: 8 })).toContain("1 gone");
+    expect(farmsText(of())).toContain("scout reports");
+    expect(farmsText(of(gone))).toContain("1 gone");
   });
 });
 
 describe("farmOptions", () => {
-  it("offers only the ready farms, at most 25", () => {
-    expect(farmOptions(list)).toEqual([{ label: "Luzia1 · 360M", value: "330|luzia1", description: "#330 X:749 Y:920 · power 12.3M" }]);
+  it("offers the ready farms with the most of one resource, at most 25", () => {
+    expect(farmOptions(of(luzia, woody, held, kharap), "timber")).toEqual([
+      { label: "Woody · timber 300M", value: "330|woody", description: "grain 10M · timber 300M · #330 X:749 Y:920" },
+      { label: "Luzia1 · timber 102M", value: "330|luzia1", description: "grain 144M · timber 102M · herb 114M · #330 X:749 Y:920" },
+    ]);
+    expect(farmOptions(of(luzia, woody), "herb").map((o) => o.value)).toEqual(["330|luzia1"]);
     const many = Array.from({ length: 30 }, (_, i) => ({ ...luzia, key: `k${i}` }));
-    expect(farmOptions({ farms: many, cooldownHours: 8 })).toHaveLength(25);
+    expect(farmOptions(of(...many), "grain")).toHaveLength(25);
   });
 
   it("offers each key once, since Discord refuses repeated option values", () => {
-    const twice = farmOptions({ farms: [luzia, { ...luzia, total: 1 }], cooldownHours: 8 });
+    const twice = farmOptions(of(luzia, { ...luzia, total: 1 }), "grain");
     expect(twice.map((o) => o.value)).toEqual(["330|luzia1"]);
   });
 });
@@ -91,6 +109,12 @@ describe("farmCard", () => {
     expect(text).toContain("**kharap** at **#330 X:749 Y:920**");
     expect(text).toContain("On cooldown until 2026-11-25 04:00 server time, hit by Ali.");
     expect(text).toContain("Gone? Retrace");
+  });
+  it("says whose a reserved farm is and to press Hit, with the resources split", () => {
+    const text = farmCard(held, "x");
+    expect(text).toContain("grain 144M · timber 102M · herb 114M · power 12.3M");
+    expect(text).not.toContain("360M");
+    expect(text).toContain("Reserved for Bea until 2026-11-25 04:15 server time. Press **Hit** when you attack.");
   });
   it("drops the retrace hint for a player now in an alliance", () => {
     expect(farmCard({ ...luzia, status: "Tagged", note: "[ABC]" }, "x")).toContain("Marked Tagged [ABC].");
