@@ -176,6 +176,16 @@ export const LEAD_HELP = [
         examples: [["/lead siege", "The plan, posted here."]],
     },
     {
+        name: "lead siege-results",
+        sheet: "siege",
+        summary: "Ask how the last Undead Siege went",
+        details: "Posts the result card of the Undead Siege that started last in this channel. With its **Report result** button " +
+            "every member tells up to which wave their sanctuary held and who they reinforced; the answers go to the Results " +
+            "tab of the Undead Siege sheet. Carlos posts this card by itself 45 minutes after the start; use this when it is " +
+            "missing or you want it in another channel.",
+        examples: [["/lead siege-results", "The card with the button, posted here."]],
+    },
+    {
         name: "lead vote",
         sheet: "stats",
         summary: "A vote list to send on",
