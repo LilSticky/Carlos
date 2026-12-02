@@ -17,7 +17,12 @@ The full command plan, with who sees what, is in `COMMANDS.md`.
   into JPEGs like the upload page does (longest edge 2400 px, quality 88) and sends them as **one** upload
   to the Upload Inbox of Alliance Members. From there, the existing AI pipeline reads them every 10 minutes.
   ⏳ while it works, then ✅ or ❌ and a reply. A failure a second try can fix (not linked with /iam yet,
-  the sheet busy) gets a **Retry** button: only the sender can press it, and the post need not be repeated.
+  the sheet's fault) gets a **Retry** button: only the sender can press it, and the post need not be repeated.
+  The posts go through an **upload queue** kept in Carlos's database: one upload after the other, oldest first,
+  so a spike reaches the sheet as a steady stream. When the sheet takes no more for now (its limit of pictures
+  per hour, busy, no answer), the queue waits and goes on by itself with the picture it stopped at, also after
+  a restart; whoever waits a minute or more is told once when their pictures go out. An upload fails only after
+  8 tries without an answer or a day in the queue. /whisper does not use the queue.
 - **/whisper `picture` … `picture10`**: the same upload, but private. It works in any channel, and only the
   sender sees the pictures and Carlos's answer. The officers find the upload in the Upload Inbox as usual.
 - **Rankings** (AD scores, KvK, Hunt Battle, Cheese Trap and others) no longer go through Discord: R4 and R5

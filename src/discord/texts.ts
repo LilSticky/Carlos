@@ -44,6 +44,15 @@ export function canRetryUpload(outcome: UploadOutcome): boolean {
   return outcome.kind === "not-linked" || outcome.kind === "not-a-member" || outcome.kind === "failed";
 }
 
+/**
+ * A post in the upload channel that has to wait its turn (the upload queue). `until`: when its pictures go out,
+ * shown as a countdown in the reader's own time.
+ */
+export function queuedText(until?: Date): string {
+  const when = until ? `<t:${Math.ceil(until.getTime() / 1000)}:R>` : "as soon as it is their turn";
+  return `Many uploads right now. Your screenshots are kept and go out by themselves ${when}. No need to post them again.`;
+}
+
 /** `retry`: the reply carries the Retry button (a post in the upload channel), so it says to press it. */
 export function uploadText(outcome: UploadOutcome, retry = false): string | undefined {
   const again = retry ? "press **Retry**" : "send your screenshots again";

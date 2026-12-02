@@ -75,6 +75,14 @@ describe("sheet", () => {
     );
   });
 
+  it("passes on how long the sheet's limit lasts", async () => {
+    const f = fakeFetch(() => json({ ok: false, error: "The sheet took 150 pictures this hour.", retryAfter: 720 }));
+    const error = await createSheet({ url: URL_, secret: SECRET, fetch: f.fetch }).members().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(SheetError);
+    expect((error as SheetError).retryAfter).toBe(720);
+    expect((error as SheetError).setup).toBe(false);
+  });
+
   it("calls a refused secret a setup problem", async () => {
     const f = fakeFetch(() => json({ ok: false, error: "Not allowed." }));
     const error = await createSheet({ url: URL_, secret: SECRET, fetch: f.fetch }).members().catch((e: unknown) => e);

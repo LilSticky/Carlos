@@ -96,6 +96,36 @@ describe("sendUpload", () => {
     expect(n).toBe(2);
   });
 
+  it("goes on where an earlier try stopped, and notes every picture the sheet took", async () => {
+    const { d, sent } = deps();
+    const noted: number[] = [];
+    const outcome = await sendUpload(message([png("1.png"), png("2.png"), png("3.png")]), d, { from: 1, onSent: (n) => noted.push(n) });
+    expect(outcome).toEqual({ kind: "sent", member: "Alpha", count: 3, skipped: 0 });
+    expect(sent.map((p) => [p.uploadId, p.index, p.count])).toEqual([
+      ["dc-1234567890", 1, 3],
+      ["dc-1234567890", 2, 3],
+    ]);
+    expect(noted).toEqual([2, 3]);
+  });
+
+  it("says how long the sheet's limit lasts, counting the pictures of earlier tries", async () => {
+    const { d } = deps({
+      sheet: {
+        sendPicture: async () => {
+          throw new SheetError("The sheet took 150 pictures this hour.", false, 720);
+        },
+      },
+    });
+    expect(await sendUpload(message([png("1.png"), png("2.png")]), d, { from: 1 })).toEqual({
+      kind: "failed",
+      error: "The sheet took 150 pictures this hour.",
+      setup: false,
+      sent: 1,
+      count: 2,
+      retryAfter: 720,
+    });
+  });
+
   it("reports a sheet it cannot reach for the member list", async () => {
     const { d } = deps({ members: async () => { throw new SheetError("not connected", true); } });
     expect(await sendUpload(message([png("1.png")]), d)).toEqual({ kind: "failed", error: "not connected", setup: true, sent: 0, count: 1 });

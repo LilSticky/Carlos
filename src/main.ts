@@ -20,6 +20,7 @@ import { readKvkNext } from "./kvk/kvk.js";
 import { serverClock } from "./scores/days.js";
 import { RankStore } from "./storage/rank-store.js";
 import { OverlayStore } from "./storage/overlay-store.js";
+import { UploadQueueStore } from "./storage/upload-queue-store.js";
 import { download, toJpeg } from "./uploads/jpeg.js";
 import { MAX_FILE_BYTES } from "./uploads/upload.js";
 import { LogChannel, watchActivity } from "./discord/log-channel.js";
@@ -92,6 +93,7 @@ const client = await connect({
     toJpeg,
     sheet,
   },
+  uploadQueue: new UploadQueueStore(db),
   callSheet,
   isOfficer: officerOfId,
   ...(config.sheets.siege

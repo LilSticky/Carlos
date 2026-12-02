@@ -28,10 +28,12 @@ import { assignName, claimName, type IamDeps } from "../members/iam.js";
 import { suggestMembers, type MemberList } from "../members/members.js";
 import { SheetError } from "../sheet/sheet.js";
 import type { UploadDeps } from "../uploads/upload.js";
-import { sendUpload, uploadIdOf } from "../uploads/upload.js";
+import { pickPictures, sendUpload } from "../uploads/upload.js";
+import type { UploadQueueStore } from "../storage/upload-queue-store.js";
+import { attachmentsOf, RETRY_UPLOAD, retryRow, startUploadQueue, type UploadQueue } from "./upload-queue.js";
 import { buildCommands, faqText, leadText, WHISPER_OPTIONS, wantsHelp } from "./commands.js";
 import { findHelp, helpDetails, helpOverview } from "./help.js";
-import { canRetryUpload, exportText, iamText, linkText, overlayText, uploadText } from "./texts.js";
+import { exportText, iamText, linkText, overlayText, queuedText, uploadText } from "./texts.js";
 import { overlayKey } from "../overlay/overlay.js";
 import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_RESULT } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard, type KvkDeps } from "./kvk-board.js";
@@ -68,6 +70,8 @@ export interface Wiring {
   readonly people: PeopleList;
   readonly iam: IamDeps;
   readonly upload: UploadDeps;
+  /** The posts of the upload channel whose pictures still have to go to the sheet. */
+  readonly uploadQueue: UploadQueueStore;
   /** Asks a sheet's Bot.js; only sheets with a link in the config. */
   readonly callSheet: CallSheet;
   /** True when the Discord account is linked to an R4 or R5 of the member list. */
@@ -103,8 +107,18 @@ export async function connect(w: Wiring): Promise<Client> {
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   });
 
+  // the buffer between the upload channel and the sheet; it goes on with what a restart left queued
+  let queue: UploadQueue | undefined;
+
   client.once(Events.ClientReady, (ready) => {
     w.log(`Carlos is online as ${ready.user.tag}.`);
+    queue = startUploadQueue(ready, {
+      upload: w.upload,
+      store: w.uploadQueue,
+      ...(w.ranks ? { ranks: w.ranks.store } : {}),
+      now: () => new Date(),
+      log: w.log,
+    });
     void w.memberList.fresh().catch((e: unknown) => w.log(`Member list not loaded: ${String(e)}`));
     // the boards post by themselves in the announcement channel (ANNOUNCE_CHANNEL_ID)
     if (w.siege?.channelId) startSiegeBoard(ready, w.siege);
@@ -145,7 +159,7 @@ export async function connect(w: Wiring): Promise<Client> {
     } else if (interaction.isModalSubmit() && interaction.customId.startsWith(SIEGE_FORM) && w.siege) {
       void siegeResultForm(interaction, w.siege).catch((e: unknown) => w.log(`Siege result failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(RETRY_UPLOAD)) {
-      void retryUpload(interaction, w).catch((e: unknown) => w.log(`Upload retry failed: ${String(e)}`));
+      void retryUpload(interaction, queue).catch((e: unknown) => w.log(`Upload retry failed: ${String(e)}`));
     } else if (interaction.isChatInputCommand() && (interaction.commandName === FUCKOFF || sulking(interaction, w))) {
       void fuckoff(interaction, w).catch((e: unknown) => w.log(`/${interaction.commandName} (sulk) failed: ${String(e)}`));
     } else if (interaction.isChatInputCommand()) {
@@ -159,7 +173,7 @@ export async function connect(w: Wiring): Promise<Client> {
   client.on(Events.MessageCreate, (message) => {
     if (message.author.bot || message.guildId !== w.config.guildId || message.channelId !== w.config.uploadChannelId) return;
     if (!message.attachments.size) return;
-    void upload(message, w).catch((e: unknown) => w.log(`Upload ${message.id} failed: ${String(e)}`));
+    void upload(message, w, queue).catch((e: unknown) => w.log(`Upload ${message.id} failed: ${String(e)}`));
   });
 
   const rest = new REST().setToken(w.config.discordToken);
@@ -753,57 +767,32 @@ async function whisper(interaction: ChatInputCommandInteraction, w: Wiring): Pro
   });
 }
 
-const RETRY_UPLOAD = "upload-retry:";
-
-/** The Retry button under a failed upload's reply (the post's ID rides in the button). */
-function retryRow(messageId: string): ActionRowBuilder<ButtonBuilder> {
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId(RETRY_UPLOAD + messageId).setLabel("Retry").setStyle(ButtonStyle.Primary),
-  );
+/**
+ * Screenshots posted in the upload channel go into the upload queue (upload-queue.ts), which sends them to the
+ * sheet one upload after the other and answers under the post: ⏳ while they wait, then ✅ or ❌ and a reply.
+ * Who has not said who they are hears it at once, because no waiting fixes that.
+ */
+async function upload(message: Message, w: Wiring, queue: UploadQueue | undefined): Promise<void> {
+  if (!queue || !pickPictures(attachmentsOf(message)).pictures.length) return; // a chat line: say nothing
+  if (!w.upload.memberOf(message.author.id)) {
+    await message.react("❌").catch(() => undefined);
+    await message.reply({
+      content: uploadText({ kind: "not-linked" }, true) ?? "",
+      components: [retryRow(message.id)],
+      allowedMentions: { repliedUser: true },
+    });
+    return;
+  }
+  await message.react("⏳").catch(() => undefined);
+  queue.add(message, message.id);
 }
 
 /**
- * Sends the pictures of a post in the upload channel. `uploadKey` makes the upload ID: the post's own ID the first
- * time, the button press's ID on a retry, so a retry never adds its pictures to a half-sent first try.
+ * Retry under a failed upload: only its sender may press it. The same pictures are queued again under the press's
+ * ID, and Carlos's reply shows how it went.
  */
-async function sendPost(message: Message, uploadKey: string, w: Wiring) {
-  const working = await message.react("⏳").catch(() => undefined);
-  const outcome = await sendUpload(
-    {
-      authorId: message.author.id,
-      messageId: uploadKey,
-      attachments: [...message.attachments.values()].map((a) => ({
-        url: a.url,
-        name: a.name,
-        contentType: a.contentType,
-        size: a.size,
-      })),
-    },
-    w.upload,
-  );
-  await working?.users.remove(message.client.user.id).catch(() => undefined);
-  if (outcome.kind === "failed" && outcome.setup) w.log(`Upload ${message.id}: ${outcome.error}`);
-  if (outcome.kind === "sent") {
-    w.ranks?.store.add({ uploadId: uploadIdOf(uploadKey), channelId: message.channelId, messageId: message.id, sentAt: new Date() });
-  }
-  return outcome;
-}
-
-async function upload(message: Message, w: Wiring): Promise<void> {
-  const outcome = await sendPost(message, message.id, w);
-  const retry = canRetryUpload(outcome);
-  const text = uploadText(outcome, retry);
-  if (!text) return;
-  await message.react(outcome.kind === "sent" ? "✅" : "❌").catch(() => undefined);
-  await message.reply({
-    content: text,
-    components: retry ? [retryRow(message.id)] : [],
-    allowedMentions: { repliedUser: outcome.kind !== "sent" },
-  });
-}
-
-/** Retry under a failed upload: only its sender may press it; the same pictures go again, the reply shows how. */
-async function retryUpload(interaction: ButtonInteraction, w: Wiring): Promise<void> {
+async function retryUpload(interaction: ButtonInteraction, queue: UploadQueue | undefined): Promise<void> {
+  if (!queue) return;
   const postId = interaction.customId.slice(RETRY_UPLOAD.length);
   const post = await interaction.channel?.messages.fetch(postId).catch(() => undefined);
   if (!post) {
@@ -814,17 +803,7 @@ async function retryUpload(interaction: ButtonInteraction, w: Wiring): Promise<v
     await interaction.reply({ content: "Only the one who posted these screenshots can retry.", flags: MessageFlags.Ephemeral });
     return;
   }
-  await interaction.deferUpdate();
-  const outcome = await sendPost(post, interaction.id, w);
-  const retry = canRetryUpload(outcome);
-  const sent = outcome.kind === "sent";
-  if (sent) {
-    await post.reactions.cache.get("❌")?.users.remove(post.client.user.id).catch(() => undefined);
-    await post.react("✅").catch(() => undefined);
-  }
-  await interaction.editReply({
-    content: uploadText(outcome, retry) ?? "None of these files is a screenshot. Nothing was sent.",
-    components: retry ? [retryRow(post.id)] : [],
-    allowedMentions: NO_PINGS,
-  });
+  await interaction.update({ content: queuedText(), components: [], allowedMentions: NO_PINGS });
+  await post.react("⏳").catch(() => undefined);
+  queue.add(post, interaction.id, interaction.message.id);
 }

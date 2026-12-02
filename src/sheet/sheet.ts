@@ -67,6 +67,8 @@ export class SheetError extends Error {
     message: string,
     /** True when the fault is Carlos's setup (secret, link), so an officer must act. */
     readonly setup = false,
+    /** Seconds until the sheet takes this again (a limit per hour that lifts by itself), when it said so. */
+    readonly retryAfter?: number,
   ) {
     super(message);
     this.name = "SheetError";
@@ -78,7 +80,7 @@ export const NOT_CONNECTED =
 
 const answer = z.union([
   z.object({ ok: z.literal(true) }).loose(),
-  z.object({ ok: z.literal(false), error: z.string() }),
+  z.object({ ok: z.literal(false), error: z.string(), retryAfter: z.number().positive().optional() }),
 ]);
 const names = z.array(z.string());
 
@@ -146,9 +148,9 @@ export async function callWebApp(
   const parsed = answer.safeParse(body);
   if (!parsed.success) throw new SheetError("The alliance sheet sent an answer Carlos cannot read.", true);
   if (!parsed.data.ok) {
-    const error = (parsed.data as { error: string }).error;
+    const { error, retryAfter } = parsed.data as { error: string; retryAfter?: number };
     if (error === "Not allowed.") throw new SheetError(NOT_CONNECTED, true);
-    throw new SheetError(error);
+    throw new SheetError(error, false, retryAfter);
   }
   return parsed.data;
 }

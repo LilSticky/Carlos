@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { canRetryUpload, uploadText } from "./texts.js";
+import { canRetryUpload, queuedText, uploadText } from "./texts.js";
+
+describe("queuedText", () => {
+  it("says the screenshots are kept and when they go out, as a countdown", () => {
+    expect(queuedText(new Date("2026-12-02T01:00:00.400Z"))).toBe(
+      "Many uploads right now. Your screenshots are kept and go out by themselves <t:1796173201:R>. No need to post them again.",
+    );
+    expect(queuedText()).toContain("go out by themselves as soon as it is their turn.");
+  });
+});
 
 describe("canRetryUpload", () => {
   it("offers Retry only where a second try can work", () => {
