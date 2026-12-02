@@ -13,6 +13,12 @@ export const SCREENSHOT_GROUPS = [
             { key: "roster", name: "Hero list", how: "Hero screen, tab **All**. Scroll and send each part." },
             { key: "barracks", name: "Barracks", how: "The Barracks window with your soldiers per tier. Once a day it earns 5 points, more on the days Carlos posts a combat readiness check." },
             { key: "epigraph", name: "Raven Epigraph", how: "Tap one epigraph: its info window." },
+            {
+                key: "research",
+                name: "Research Lab",
+                how: "The Research Lab screen with every research tree and its percentage. Then open a tree and scroll from its " +
+                    "top to the end, one picture per part. The combat trees fill the Tech page of **/player**.",
+            },
         ],
     },
     {
