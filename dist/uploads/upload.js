@@ -37,9 +37,13 @@ export async function sendUpload(message, deps, resume = {}) {
     if (!member)
         return { kind: "not-a-member", member: linked };
     const jpegs = [];
+    const taken = [];
     for (const [index, picture] of pictures.entries()) {
         try {
-            jpegs.push(await deps.toJpeg(await deps.download(picture)));
+            const bytes = await deps.download(picture);
+            // the metadata goes with the conversion: read the capture time first; a failure only loses the time
+            taken.push(await deps.takenAt?.(bytes, picture.name).catch(() => undefined));
+            jpegs.push(await deps.toJpeg(bytes));
         }
         catch {
             return { kind: "unreadable", index };
@@ -50,7 +54,8 @@ export async function sendUpload(message, deps, resume = {}) {
         for (const [index, jpeg] of jpegs.entries()) {
             if (index < sent)
                 continue;
-            member = await deps.sheet.sendPicture({ member, uploadId, index, count: jpegs.length, jpeg });
+            const at = taken[index];
+            member = await deps.sheet.sendPicture({ member, uploadId, index, count: jpegs.length, jpeg, ...(at ? { taken: at } : {}) });
             sent++;
             resume.onSent?.(sent);
         }

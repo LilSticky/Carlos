@@ -105,6 +105,7 @@ export function createSheet(options) {
                 index: p.index,
                 count: p.count,
                 b64: Buffer.from(p.jpeg).toString("base64"),
+                ...(p.taken ? { taken: p.taken } : {}),
             });
             return typeof body["member"] === "string" ? body["member"] : p.member;
         },
