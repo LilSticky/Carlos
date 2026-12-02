@@ -1,11 +1,15 @@
 import type { QueuedUpload, UploadQueueStore } from "../storage/upload-queue-store.js";
 import type { UploadOutcome } from "./upload.js";
 
-/** Waits after a try the sheet did not take without saying when it will (busy, no answer), in minutes. */
+/**
+ * Waits after a try the sheet did not take without saying when it will (busy, no answer), in minutes: the last
+ * one again and again. A try costs the sheet little and the AI nothing, and no picture is given up early.
+ */
 export const BACKOFF_MINUTES: readonly number[] = [1, 2, 5, 10, 20, 30];
-/** That many such tries, then the upload fails and the member gets the Retry button. */
-export const MAX_TRIES = 8;
-/** An upload queued longer than this fails instead of waiting on. */
+/**
+ * An upload queued longer than this fails and the member gets the Retry button. Carlos queues such uploads
+ * again by himself for some days (requeue.ts).
+ */
 export const MAX_AGE_MS = 24 * 3600_000;
 /** A wait shorter than this is not worth telling the member about. */
 export const NOTICE_MS = 60_000;
@@ -69,13 +73,12 @@ export async function runQueue(d: QueueDeps): Promise<Date | undefined> {
 
 /**
  * How long the upload waits after this try, or undefined when the try settled it: sent, a failure no waiting
- * fixes (not linked, a broken picture, Carlos's setup), too many tries, or queued for too long.
+ * fixes (not linked, a broken picture, Carlos's setup), or queued for too long.
  */
 export function waitFor(item: QueuedUpload, outcome: QueueOutcome, now: Date): { until: Date; tries: number } | undefined {
   if (outcome.kind !== "failed" || outcome.setup) return undefined;
   if (now.getTime() - item.queuedAt.getTime() > MAX_AGE_MS) return undefined;
   if (outcome.retryAfter) return { until: new Date(now.getTime() + outcome.retryAfter * 1000 + SLACK_MS), tries: item.tries };
-  if (item.tries + 1 >= MAX_TRIES) return undefined;
   const minutes = BACKOFF_MINUTES[Math.min(item.tries, BACKOFF_MINUTES.length - 1)]!;
   return { until: new Date(now.getTime() + minutes * 60_000), tries: item.tries + 1 };
 }

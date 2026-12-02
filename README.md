@@ -22,10 +22,10 @@ The full command plan, with who sees what, is in `COMMANDS.md`.
   so a spike reaches the sheet as a steady stream. When the sheet takes no more for now (its limit of pictures
   per hour, busy, no answer), the queue waits and goes on by itself with the picture it stopped at, also after
   a restart; whoever waits a minute or more is told once when their pictures go out. An upload fails only after
-  8 tries without an answer or a day in the queue. /whisper does not use the queue. On every start Carlos also
-  looks through the last 3 days of the upload channel for his own replies that still carry the Retry button
-  (failed uploads nobody tried again) and queues those again by himself; a sender who is still not linked is
-  left alone.
+  a day in the queue. /whisper does not use the queue. On every start and every 6 hours Carlos also looks
+  through the last 3 days of the upload channel for his own replies that still carry the Retry button (failed
+  uploads nobody tried again) and queues those again by himself; a sender who is still not linked is left
+  alone. So a picture is given up only after three days of tries.
 - **/whisper `picture` … `picture10`**: the same upload, but private. It works in any channel, and only the
   sender sees the pictures and Carlos's answer. The officers find the upload in the Upload Inbox as usual.
 - **Rankings** (AD scores, KvK, Hunt Battle, Cheese Trap and others) no longer go through Discord: R4 and R5

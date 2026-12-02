@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openMemoryDatabase } from "../storage/link-store.js";
 import { UploadQueueStore, type QueuedUpload } from "../storage/upload-queue-store.js";
-import { MAX_AGE_MS, MAX_TRIES, runQueue, waitFor, type QueueDeps, type QueueOutcome } from "./queue.js";
+import { MAX_AGE_MS, runQueue, waitFor, type QueueDeps, type QueueOutcome } from "./queue.js";
 
 const T0 = new Date("2026-12-02T10:00:00Z");
 const after = (ms: number) => new Date(T0.getTime() + ms);
@@ -103,17 +103,19 @@ describe("runQueue", () => {
     expect(t.settled.map((s) => s[0])).toEqual(["a", "b", "c"]);
   });
 
-  it("backs off a little longer each time the sheet is busy, and gives up with a failure after too many tries", async () => {
+  it("backs off a little longer each time the sheet is busy, keeps trying for a day, then fails", async () => {
     const t = setup(() => busy());
     t.add("a");
     const waits: number[] = [];
-    for (let i = 0; i < MAX_TRIES; i++) {
+    for (let i = 0; i < 100; i++) {
       const next = await runQueue(t.d);
       if (!next) break;
       waits.push((next.getTime() - t.clock.now.getTime()) / 60_000);
       t.clock.now = next;
     }
-    expect(waits).toEqual([1, 2, 5, 10, 20, 30, 30]);
+    expect(waits.slice(0, 8)).toEqual([1, 2, 5, 10, 20, 30, 30, 30]);
+    expect(waits.slice(8).every((w) => w === 30)).toBe(true);
+    expect(t.clock.now.getTime() - T0.getTime()).toBeGreaterThan(MAX_AGE_MS);
     expect(t.settled).toEqual([["a", "failed", 0]]);
     expect(t.store.all()).toEqual([]);
   });
@@ -168,7 +170,8 @@ describe("waitFor", () => {
   const item: QueuedUpload = { key: "a", channelId: "c", messageId: "a", sent: 0, tries: 0, notBefore: T0, queuedAt: T0 };
 
   it("does not count the hourly limit as a try, but stops waiting after a day", () => {
-    expect(waitFor({ ...item, tries: MAX_TRIES - 1 }, hourFull(0), T0)).toEqual({ until: after(605_000), tries: MAX_TRIES - 1 });
+    expect(waitFor({ ...item, tries: 7 }, hourFull(0), T0)).toEqual({ until: after(605_000), tries: 7 });
+    expect(waitFor({ ...item, tries: 40 }, busy(), T0)).toEqual({ until: after(30 * 60_000), tries: 41 });
     expect(waitFor(item, hourFull(0), after(MAX_AGE_MS + 1))).toBeUndefined();
     expect(waitFor(item, busy(), after(MAX_AGE_MS + 1))).toBeUndefined();
   });

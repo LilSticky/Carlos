@@ -32,6 +32,8 @@ const NO_PINGS = { parse: [] as never[] };
 const TICK_MS = 30_000;
 /** Pages of 100 messages the search for failed uploads reads at most. */
 const REQUEUE_PAGES = 10;
+/** The search runs on start and then this often, so a failed upload gets new tries without anyone pressing Retry. */
+const REQUEUE_MS = 6 * 3600_000;
 const POST_GONE = "The screenshots' post is gone. Post them again.";
 const NO_SCREENSHOT = "None of these files is a screenshot. Nothing was sent.";
 
@@ -175,8 +177,9 @@ export function startUploadQueue(client: Client, d: UploadQueueDeps): UploadQueu
     if (queued) d.log(`Upload queue: ${queued} failed upload${queued === 1 ? "" : "s"} from the upload channel queued again.`);
   };
 
+  const requeue = () => void requeueFailed().catch((e: unknown) => d.log(`Upload queue: failed uploads not queued again: ${String(e)}`));
   void run();
-  void requeueFailed().catch((e: unknown) => d.log(`Upload queue: failed uploads not queued again: ${String(e)}`));
-  const timer = setInterval(() => void run(), TICK_MS);
-  return { add, stop: () => clearInterval(timer) };
+  requeue();
+  const timers = [setInterval(() => void run(), TICK_MS), setInterval(requeue, REQUEUE_MS)];
+  return { add, stop: () => timers.forEach((t) => clearInterval(t)) };
 }
