@@ -22,6 +22,7 @@ import { RankStore } from "./storage/rank-store.js";
 import { OverlayStore } from "./storage/overlay-store.js";
 import { UploadQueueStore } from "./storage/upload-queue-store.js";
 import { download, toJpeg } from "./uploads/jpeg.js";
+import { takenAt } from "./uploads/taken.js";
 import { MAX_FILE_BYTES } from "./uploads/upload.js";
 import { LogChannel, watchActivity } from "./discord/log-channel.js";
 
@@ -91,6 +92,7 @@ const client = await connect({
     members: () => memberList.names(),
     download: (a) => download(a.url, MAX_FILE_BYTES),
     toJpeg,
+    takenAt,
     sheet,
   },
   uploadQueue: new UploadQueueStore(db),

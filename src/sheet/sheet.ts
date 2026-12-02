@@ -59,6 +59,8 @@ export interface PictureToSend {
   readonly index: number;
   readonly count: number;
   readonly jpeg: Uint8Array;
+  /** When the screenshot was taken, as the device showed time ("2026-12-02 19:46:22"), when known. */
+  readonly taken?: string;
 }
 
 /** The sheet refused or could not be reached. The message is fit to show to the member. */
@@ -180,6 +182,7 @@ export function createSheet(options: SheetOptions): Sheet {
         index: p.index,
         count: p.count,
         b64: Buffer.from(p.jpeg).toString("base64"),
+        ...(p.taken ? { taken: p.taken } : {}),
       });
       return typeof body["member"] === "string" ? body["member"] : p.member;
     },

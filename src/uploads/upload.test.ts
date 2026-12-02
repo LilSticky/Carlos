@@ -49,6 +49,18 @@ describe("sendUpload", () => {
     ]);
   });
 
+  it("sends the capture time of each picture when it is known, and still sends when reading it fails", async () => {
+    const { d, sent } = deps({
+      takenAt: async (_b, name) => {
+        if (name === "3.png") throw new Error("broken metadata");
+        return name === "1.png" ? "2026-12-02 19:46:22" : undefined;
+      },
+    });
+    await sendUpload(message([png("1.png"), png("2.png"), png("3.png")]), d);
+    expect(sent.map((p) => p.taken)).toEqual(["2026-12-02 19:46:22", undefined, undefined]);
+    expect(sent.map((p) => "taken" in p)).toEqual([true, false, false]);
+  });
+
   it("asks a member who has not said who they are to use /iam", async () => {
     const { d, sent } = deps();
     expect(await sendUpload(message([png("1.png")], "7"), d)).toEqual({ kind: "not-linked" });

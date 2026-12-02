@@ -57,6 +57,8 @@ export interface UploadDeps {
   readonly members: () => Promise<string[]>;
   readonly download: (attachment: Attachment) => Promise<Uint8Array>;
   readonly toJpeg: (bytes: Uint8Array) => Promise<Uint8Array>;
+  /** When the screenshot was taken (device time), from the original file before it becomes a JPEG (taken.ts). */
+  readonly takenAt?: (bytes: Uint8Array, name: string) => Promise<string | undefined>;
   readonly sheet: Pick<Sheet, "sendPicture">;
 }
 
@@ -86,9 +88,13 @@ export async function sendUpload(
   if (!member) return { kind: "not-a-member", member: linked };
 
   const jpegs: Uint8Array[] = [];
+  const taken: (string | undefined)[] = [];
   for (const [index, picture] of pictures.entries()) {
     try {
-      jpegs.push(await deps.toJpeg(await deps.download(picture)));
+      const bytes = await deps.download(picture);
+      // the metadata goes with the conversion: read the capture time first; a failure only loses the time
+      taken.push(await deps.takenAt?.(bytes, picture.name).catch(() => undefined));
+      jpegs.push(await deps.toJpeg(bytes));
     } catch {
       return { kind: "unreadable", index };
     }
@@ -98,7 +104,8 @@ export async function sendUpload(
   try {
     for (const [index, jpeg] of jpegs.entries()) {
       if (index < sent) continue;
-      member = await deps.sheet.sendPicture({ member, uploadId, index, count: jpegs.length, jpeg });
+      const at = taken[index];
+      member = await deps.sheet.sendPicture({ member, uploadId, index, count: jpegs.length, jpeg, ...(at ? { taken: at } : {}) });
       sent++;
       resume.onSent?.(sent);
     }
