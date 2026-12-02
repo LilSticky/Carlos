@@ -16,21 +16,23 @@ export function pickPictures(attachments) {
 /**
  * One Discord message with screenshots becomes one upload in the Upload Inbox, as if the member had used the
  * upload page. Every picture is read before the first is sent, so a broken file never leaves a half upload.
- * Nothing is sent twice: a picture the sheet did not take ends the upload, and the officers reject the row.
+ * Nothing is sent twice: a picture the sheet did not take ends this try, and `resume` lets a later try go on
+ * with that picture under the same upload ID.
  */
-export async function sendUpload(message, deps) {
+export async function sendUpload(message, deps, resume = {}) {
     const linked = deps.memberOf(message.authorId);
     if (!linked)
         return { kind: "not-linked" };
     const { pictures, skipped } = pickPictures(message.attachments);
     if (!pictures.length)
         return { kind: "no-pictures" };
+    let sent = Math.min(Math.max(0, Math.floor(resume.from ?? 0)), pictures.length);
     let member;
     try {
         member = findMember(await deps.members(), linked);
     }
     catch (e) {
-        return failed(e, 0, pictures.length);
+        return failed(e, sent, pictures.length);
     }
     if (!member)
         return { kind: "not-a-member", member: linked };
@@ -44,11 +46,13 @@ export async function sendUpload(message, deps) {
         }
     }
     const uploadId = uploadIdOf(message.messageId);
-    let sent = 0;
     try {
         for (const [index, jpeg] of jpegs.entries()) {
+            if (index < sent)
+                continue;
             member = await deps.sheet.sendPicture({ member, uploadId, index, count: jpegs.length, jpeg });
             sent++;
+            resume.onSent?.(sent);
         }
     }
     catch (e) {
@@ -61,8 +65,9 @@ export function uploadIdOf(key) {
     return `dc-${key}`;
 }
 function failed(e, sent, count) {
-    if (e instanceof SheetError)
-        return { kind: "failed", error: e.message, setup: e.setup, sent, count };
+    if (e instanceof SheetError) {
+        return { kind: "failed", error: e.message, setup: e.setup, sent, count, ...(e.retryAfter ? { retryAfter: e.retryAfter } : {}) };
+    }
     return { kind: "failed", error: "Something went wrong. Please try again.", setup: true, sent, count };
 }
 //# sourceMappingURL=upload.js.map

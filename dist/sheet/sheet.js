@@ -4,18 +4,22 @@ export const UPLOAD_RANKS_MAX = 50;
 /** The sheet refused or could not be reached. The message is fit to show to the member. */
 export class SheetError extends Error {
     setup;
+    retryAfter;
     constructor(message, 
     /** True when the fault is Carlos's setup (secret, link), so an officer must act. */
-    setup = false) {
+    setup = false, 
+    /** Seconds until the sheet takes this again (a limit per hour that lifts by itself), when it said so. */
+    retryAfter) {
         super(message);
         this.setup = setup;
+        this.retryAfter = retryAfter;
         this.name = "SheetError";
     }
 }
 export const NOT_CONNECTED = "Carlos is not connected to the alliance sheet (SHEET_SECRET does not match the sheet's BOT_SECRET). Tell an officer.";
 const answer = z.union([
     z.object({ ok: z.literal(true) }).loose(),
-    z.object({ ok: z.literal(false), error: z.string() }),
+    z.object({ ok: z.literal(false), error: z.string(), retryAfter: z.number().positive().optional() }),
 ]);
 const names = z.array(z.string());
 const uploadRankList = z.array(z.object({
@@ -69,10 +73,10 @@ export async function callWebApp(options, action, extra = {}) {
     if (!parsed.success)
         throw new SheetError("The alliance sheet sent an answer Carlos cannot read.", true);
     if (!parsed.data.ok) {
-        const error = parsed.data.error;
+        const { error, retryAfter } = parsed.data;
         if (error === "Not allowed.")
             throw new SheetError(NOT_CONNECTED, true);
-        throw new SheetError(error);
+        throw new SheetError(error, false, retryAfter);
     }
     return parsed.data;
 }
