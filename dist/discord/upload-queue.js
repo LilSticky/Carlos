@@ -1,10 +1,13 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, SnowflakeUtil } from "discord.js";
+import { REQUEUE_DAYS, retryTargets } from "../uploads/requeue.js";
 import { runQueue } from "../uploads/queue.js";
 import { sendUpload, uploadIdOf } from "../uploads/upload.js";
 import { canRetryUpload, queuedText, uploadText } from "./texts.js";
 export const RETRY_UPLOAD = "upload-retry:";
 const NO_PINGS = { parse: [] };
 const TICK_MS = 30_000;
+/** Pages of 100 messages the search for failed uploads reads at most. */
+const REQUEUE_PAGES = 10;
 const POST_GONE = "The screenshots' post is gone. Post them again.";
 const NO_SCREENSHOT = "None of these files is a screenshot. Nothing was sent.";
 /** The Retry button under a failed upload's reply (the post's ID rides in the button). */
@@ -13,6 +16,18 @@ export function retryRow(messageId) {
 }
 export function attachmentsOf(message) {
     return [...message.attachments.values()].map((a) => ({ url: a.url, name: a.name, contentType: a.contentType, size: a.size }));
+}
+/** The custom IDs of the buttons under a message. */
+function buttonIdsOf(message) {
+    const ids = [];
+    for (const row of message.components) {
+        if (!("components" in row))
+            continue;
+        for (const c of row.components)
+            if ("customId" in c && typeof c.customId === "string")
+                ids.push(c.customId);
+    }
+    return ids;
 }
 /**
  * The buffer between the upload channel and the sheet (uploads/queue.ts): posts wait here with ⏳ and go to the
@@ -95,14 +110,53 @@ export function startUploadQueue(client, d) {
             busy = false;
         }
     };
-    void run();
-    const timer = setInterval(() => void run(), TICK_MS);
-    return {
-        add(post, key, replyId) {
-            d.store.add({ key, channelId: post.channelId, messageId: post.id, ...(replyId ? { replyId } : {}), queuedAt: d.now() });
-            void run();
-        },
-        stop: () => clearInterval(timer),
+    const add = (post, key, replyId) => {
+        d.store.add({ key, channelId: post.channelId, messageId: post.id, ...(replyId ? { replyId } : {}), queuedAt: d.now() });
+        void run();
     };
+    /**
+     * Uploads that failed before and nobody tried again (Carlos's replies that still carry the Retry button, see
+     * uploads/requeue.ts) are queued again as if their sender had pressed Retry. Who is still not linked is left
+     * alone: no retry fixes that.
+     */
+    const requeueFailed = async () => {
+        const channel = await client.channels.fetch(d.channelId).catch(() => null);
+        if (!channel?.isTextBased())
+            return;
+        const since = new Date(d.now().getTime() - REQUEUE_DAYS * 86_400_000);
+        const seen = [];
+        let before;
+        for (let page = 0; page < REQUEUE_PAGES; page++) {
+            const batch = [...(await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) })).values()];
+            const oldest = batch.reduce((o, m) => (!o || m.createdTimestamp < o.createdTimestamp ? m : o), undefined);
+            if (!oldest)
+                break;
+            for (const m of batch) {
+                if (m.author.id === client.user?.id)
+                    seen.push({ id: m.id, createdAt: m.createdAt, buttonIds: buttonIdsOf(m) });
+            }
+            if (oldest.createdTimestamp < since.getTime())
+                break;
+            before = oldest.id;
+        }
+        let queued = 0;
+        for (const target of retryTargets(seen, RETRY_UPLOAD, since)) {
+            const post = await channel.messages.fetch(target.postId).catch(() => null);
+            const reply = await channel.messages.fetch(target.replyId).catch(() => null);
+            if (!post || !reply || !d.upload.memberOf(post.author.id))
+                continue;
+            await reply.edit({ content: queuedText(), components: [], allowedMentions: NO_PINGS });
+            await post.react("⏳").catch(() => undefined);
+            // a new upload ID, like a Retry press: never added to a half-sent first try
+            add(post, SnowflakeUtil.generate().toString(), reply.id);
+            queued++;
+        }
+        if (queued)
+            d.log(`Upload queue: ${queued} failed upload${queued === 1 ? "" : "s"} from the upload channel queued again.`);
+    };
+    void run();
+    void requeueFailed().catch((e) => d.log(`Upload queue: failed uploads not queued again: ${String(e)}`));
+    const timer = setInterval(() => void run(), TICK_MS);
+    return { add, stop: () => clearInterval(timer) };
 }
 //# sourceMappingURL=upload-queue.js.map

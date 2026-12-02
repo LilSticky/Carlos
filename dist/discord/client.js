@@ -47,6 +47,7 @@ export async function connect(w) {
         queue = startUploadQueue(ready, {
             upload: w.upload,
             store: w.uploadQueue,
+            channelId: w.config.uploadChannelId,
             ...(w.ranks ? { ranks: w.ranks.store } : {}),
             now: () => new Date(),
             log: w.log,
