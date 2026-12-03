@@ -12,6 +12,11 @@ export interface IamDeps {
   readonly names: () => Promise<string[]>;
   readonly links: LinkPort;
   readonly now: () => Date;
+  /**
+   * Since the switch-over the web-app signs members in by their Discord link, so each new link is sent there too
+   * (members action `link`). Best effort: Carlos's own link stands even when the web-app does not answer.
+   */
+  readonly mirror?: (discordId: string, member: string) => Promise<void>;
 }
 
 export type IamOutcome =
@@ -28,6 +33,7 @@ export async function claimName(discordId: string, typed: string, deps: IamDeps)
   if (deps.links.memberOf(discordId) === member) return { kind: "unchanged", member };
   if (deps.links.holderOf(member, discordId)) return { kind: "taken", member };
   deps.links.link(discordId, member, deps.now());
+  await mirrorLink(discordId, member, deps);
   return { kind: "linked", member };
 }
 
@@ -37,6 +43,7 @@ export async function assignName(discordId: string, typed: string, deps: IamDeps
   if (typeof member !== "string") return member;
   deps.links.release(member);
   deps.links.link(discordId, member, deps.now());
+  await mirrorLink(discordId, member, deps);
   return { kind: "linked", member };
 }
 
@@ -48,4 +55,12 @@ async function lookUp(typed: string, deps: IamDeps): Promise<string | IamOutcome
     return { kind: "failed", error: e instanceof SheetError ? e.message : "Something went wrong. Please try again." };
   }
   return findMember(names, typed) ?? { kind: "unknown", typed: typed.trim() };
+}
+
+async function mirrorLink(discordId: string, member: string, deps: IamDeps): Promise<void> {
+  try {
+    await deps.mirror?.(discordId, member);
+  } catch {
+    // the web-app gets the link with the next /iam or the link import; the member is linked in Carlos either way
+  }
 }

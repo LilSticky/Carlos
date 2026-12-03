@@ -36,6 +36,16 @@ describe("readConfig", () => {
     expect(() => readConfig({ ...good, EVENTS_URL: "https://example.com" })).toThrow(/EVENTS_URL must be the \/exec link/);
   });
 
+  it("takes the web-app's door of an area after the switch-over", () => {
+    const door = "https://alliance.example.org/door/members";
+    expect(readConfig({ ...good, MEMBERS_URL: door, KVK_URL: "https://alliance.example.org/door/kvk" }).sheets).toEqual({
+      members: door,
+      kvk: "https://alliance.example.org/door/kvk",
+    });
+    expect(() => readConfig({ ...good, MEMBERS_URL: "http://alliance.example.org/door/members" })).toThrow(/MEMBERS_URL/);
+    expect(() => readConfig({ ...good, MEMBERS_URL: "https://alliance.example.org/members" })).toThrow(/MEMBERS_URL/);
+  });
+
 
   it("names every missing or wrong setting, without its value", () => {
     let error: unknown;
@@ -49,7 +59,7 @@ describe("readConfig", () => {
     expect(problems).toEqual([
       "DISCORD_TOKEN is missing",
       "SHEET_SECRET must be the BOT_SECRET of the sheets' web apps (24 characters or more)",
-      "MEMBERS_URL must be the /exec link of the sheet's web app",
+      "MEMBERS_URL must be the /exec link of the sheet's web app or the web-app's https://<host>/door/<area> address",
     ]);
     expect((error as Error).message).not.toContain("short-secret");
   });

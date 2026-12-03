@@ -28,6 +28,17 @@ describe("claimName", () => {
     expect(d.links.memberOf("2")).toBeUndefined();
   });
 
+  it("sends a new link to the web-app too, and keeps it in Carlos when the web-app fails", async () => {
+    const sent: string[] = [];
+    const d = deps({ mirror: async (id, member) => void sent.push(`${id}=${member}`) });
+    await claimName("1", "alpha", d);
+    await claimName("1", "Alpha", d);
+    expect(sent).toEqual(["1=Alpha"]);
+    const failing = deps({ mirror: async () => { throw new Error("down"); } });
+    expect(await claimName("2", "Bravo", failing)).toEqual({ kind: "linked", member: "Bravo" });
+    expect(failing.links.memberOf("2")).toBe("Bravo");
+  });
+
   it("passes on why the sheet could not be asked", async () => {
     const d = deps({ names: async () => { throw new SheetError("did not answer"); } });
     expect(await claimName("1", "Alpha", d)).toEqual({ kind: "failed", error: "did not answer" });

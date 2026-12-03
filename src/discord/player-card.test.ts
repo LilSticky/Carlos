@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readCard } from "../cards/card.js";
-import { cardMessage, editorMessage } from "./player-card.js";
+import { cardMessage, editorMessage, fetchCard } from "./player-card.js";
 
 const card = readCard({
   matches: [],
@@ -125,5 +125,22 @@ describe("gear view menu", () => {
   it("has no menu on the other pages", () => {
     const ids = cardMessage(withGear, "squads", false).components.flatMap((r) => r.toJSON().components as { custom_id?: string }[]).map((c) => c.custom_id);
     expect(ids).not.toContain("pcview::Alpha");
+  });
+});
+
+describe("fetchCard", () => {
+  it("sends the asker with a private card and keeps cards for different askers apart", async () => {
+    const calls: unknown[] = [];
+    const d = {
+      callSheet: async (_key: string, _action: string, args: Record<string, unknown>) => {
+        calls.push(args);
+        return { matches: [], player: { name: "Zulu", member: true } };
+      },
+      log: () => undefined,
+    };
+    await fetchCard("Zulu", d as never, true, "100000000000000001");
+    await fetchCard("Zulu", d as never, false);
+    await fetchCard("Zulu", d as never, false, "100000000000000001");
+    expect(calls).toEqual([{ query: "Zulu", asker: "100000000000000001" }, { query: "Zulu" }]);
   });
 });

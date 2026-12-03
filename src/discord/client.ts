@@ -492,7 +492,7 @@ function cardDeps(w: Wiring): PlayerCardDeps {
 }
 
 /** Asks Alliance Statistics for a card; the error text when it cannot. */
-const fetchCard = (query: string, w: Wiring) => fetchPlayerCard(query, cardDeps(w), false);
+const fetchCard = (query: string, w: Wiring, asker?: string) => fetchPlayerCard(query, cardDeps(w), false, asker);
 
 /** /player: the asker's own combat card, under the name linked with /iam, only to them. */
 async function player(interaction: ChatInputCommandInteraction, w: Wiring): Promise<void> {
@@ -509,7 +509,8 @@ async function player(interaction: ChatInputCommandInteraction, w: Wiring): Prom
  * (`search`) takes the best match of a name or part of it, with the menu to the other matches.
  */
 async function showCard(interaction: ChatInputCommandInteraction, query: string, search: boolean, w: Wiring): Promise<void> {
-  const card = await fetchCard(query, w);
+  // always a private answer, so the card may carry the asker's intel
+  const card = await fetchCard(query, w, interaction.user.id);
   if (typeof card === "string") {
     await fail(interaction, card);
     return;
@@ -540,7 +541,8 @@ async function pickCard(interaction: StringSelectMenuInteraction, w: Wiring): Pr
     else await interaction.editReply(content);
     return;
   }
-  const card = await fetchCard(picked, w);
+  // the intel parts only when the answer stays private: an old public card is switched without them
+  const card = await fetchCard(picked, w, !own || interaction.message.flags.has(MessageFlags.Ephemeral) ? interaction.user.id : undefined);
   if (typeof card === "string" || !card.player) {
     const content = typeof card === "string" ? card : "That player is gone from the sheets.";
     if (own) await interaction.followUp({ content, flags: MessageFlags.Ephemeral });

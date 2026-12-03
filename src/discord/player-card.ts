@@ -40,16 +40,23 @@ const CACHE_MS = 10 * 60_000;
 const cache = new Map<string, { card: CardAnswer; at: number }>();
 
 /** Asks Alliance Statistics for a card (or takes it from the cache); the error text when it cannot. */
-export async function fetchCard(query: string, d: Pick<PlayerCardDeps, "callSheet" | "log">, fresh = true): Promise<CardAnswer | string> {
-  const hit = cache.get(fold(query));
+export async function fetchCard(
+  query: string,
+  d: Pick<PlayerCardDeps, "callSheet" | "log">,
+  fresh = true,
+  /** The Discord account that sees the card privately: the web-app adds the intel parts only for its own player or an officer. */
+  asker?: string,
+): Promise<CardAnswer | string> {
+  const key = `${fold(query)}|${asker ?? ""}`;
+  const hit = cache.get(key);
   if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit.card;
   try {
-    const card = readCard(await d.callSheet("stats", "card", { query }));
+    const card = readCard(await d.callSheet("stats", "card", asker ? { query, asker } : { query }));
     if (!card) {
       d.log("/player: Alliance Statistics sent a card Carlos cannot read.");
       return "The sheet sent an answer Carlos cannot read.";
     }
-    if (card.player) cache.set(fold(card.player.name), { card, at: Date.now() });
+    if (card.player) cache.set(`${fold(card.player.name)}|${asker ?? ""}`, { card, at: Date.now() });
     return card;
   } catch (e) {
     if (e instanceof SheetError && e.setup) d.log(`/player: ${e.message}`);
