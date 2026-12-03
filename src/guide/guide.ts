@@ -175,6 +175,13 @@ export function guidePosts(ctx: GuideContext): GuidePost[] {
         `screenshots in ${upload}.`,
     );
   }
+  if (/\/door\/members\/?$/.test(ctx.sheets.members ?? "")) {
+    announced.push(
+      "## Squad advice\nWhen a member shares a squad on the alliance website and asks for advice, Carlos posts a card " +
+        "with their question and heroes. Open the link to see the squad with its gear and answer. Want advice on your " +
+        "own squad? On the website, open **Squad advice** and press **Share a squad**.",
+    );
+  }
   if (announced.length) {
     channels.push({
       key: "announce",

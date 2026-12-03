@@ -18,6 +18,12 @@ const few: GuideContext = { sheets: { members: url }, uploadChannelId: "11111111
 const text = (ctx: GuideContext) => guidePosts(ctx).flatMap((p) => p.parts.map((x) => x.text)).join("\n");
 
 describe("guide posts", () => {
+  it("explain Squad advice only when Carlos talks to the web-app", () => {
+    const web: GuideContext = { ...few, sheets: { members: "https://example.test/door/members" } };
+    expect(text(web)).toContain("## Squad advice");
+    expect(text(few)).not.toContain("## Squad advice");
+  });
+
   it("fit Discord's limits and have unique keys", () => {
     for (const ctx of [all, few]) {
       const posts = guidePosts(ctx);

@@ -56,6 +56,7 @@ import {
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
 import { syncGuide, type GuideDeps } from "./guide-forum.js";
 import { startScoresBoard, type ScoresDeps } from "./scores-board.js";
+import { startShareBoard, type ShareDeps } from "./share-board.js";
 import { startRankWatch, type RankWatchDeps } from "./rank-watch.js";
 import { startOverlayWatch, type OverlayWatchDeps } from "./overlay-watch.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
@@ -88,6 +89,8 @@ export interface Wiring {
   readonly guide?: GuideDeps;
   /** The intel scoreboard post in the guide forum, kept up to date; only with GUIDE_FORUM_ID. */
   readonly scores?: ScoresDeps;
+  /** Squads members shared for advice on the web-app, posted in the announcement channel; only with the web-app. */
+  readonly shares?: ShareDeps;
   /** The rank reaction on each read upload in the upload channel. */
   readonly ranks?: RankWatchDeps;
   /** The overlay app's uploads, posted in the upload channel like the members' own. */
@@ -128,6 +131,7 @@ export async function connect(w: Wiring): Promise<Client> {
     if (w.quests?.channelId) startQuestBoard(ready, w.quests);
     if (w.guide) void syncGuide(ready, w.guide).catch((e: unknown) => w.log(`Guide forum not updated: ${String(e)}`));
     if (w.scores) startScoresBoard(ready, w.scores);
+    if (w.shares?.channelId) startShareBoard(ready, w.shares);
     if (w.ranks) startRankWatch(ready, w.ranks);
     if (w.overlayPosts) startOverlayWatch(ready, w.overlayPosts);
   });
