@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readCard } from "../cards/card.js";
-import { cardMessage, editorMessage, fetchCard } from "./player-card.js";
+import { MessageFlags } from "discord.js";
+import { cardMessage, editorMessage, fetchCard, pageAsker } from "./player-card.js";
 
 const card = readCard({
   matches: [],
@@ -142,5 +143,17 @@ describe("fetchCard", () => {
     await fetchCard("Zulu", d as never, false);
     await fetchCard("Zulu", d as never, false, "100000000000000001");
     expect(calls).toEqual([{ query: "Zulu", asker: "100000000000000001" }, { query: "Zulu" }]);
+  });
+});
+
+describe("pageAsker", () => {
+  const press = (ephemeral: boolean) => ({ user: { id: "100000000000000001" }, message: { flags: { has: (f: MessageFlags) => ephemeral && f === MessageFlags.Ephemeral } } });
+  it("fetches a page for the presser when it stays private", () => {
+    expect(pageAsker(press(true), true)).toBe("100000000000000001");
+    expect(pageAsker(press(false), false)).toBe("100000000000000001");
+    expect(pageAsker(press(true), false)).toBe("100000000000000001");
+  });
+  it("leaves the asker out when the asker turns the page of an old public card", () => {
+    expect(pageAsker(press(false), true)).toBeUndefined();
   });
 });

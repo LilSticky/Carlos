@@ -173,7 +173,8 @@ export async function playerCardComponent(interaction: ButtonInteraction | Strin
   if (id.kind === "view" && interaction.isStringSelectMenu()) return showPage(interaction, id.player, (interaction.values[0] ?? "gear") as CardPage, d);
   if (id.kind === "edit") return openEditor(interaction, id.player, d);
   await busy(interaction);
-  const card = await fetchCard(id.player, d, false);
+  // the squad editor is always private to the one who pressed it, so it carries their intel parts
+  const card = await fetchCard(id.player, d, false, interaction.user.id);
   if (typeof card === "string" || !card.player) {
     await interaction.editReply({ content: typeof card === "string" ? card : "That player is gone from the sheets.", embeds: [], components: [] });
     return;
@@ -235,7 +236,7 @@ async function showPage(interaction: ButtonInteraction | StringSelectMenuInterac
   const own = interaction.message.interactionMetadata?.user.id === interaction.user.id || interaction.message.flags.has(MessageFlags.Ephemeral);
   if (own) await busy(interaction);
   else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const card = await fetchCard(name, d, false);
+  const card = await fetchCard(name, d, false, pageAsker(interaction, own));
   if (typeof card === "string" || !card.player) {
     const content = typeof card === "string" ? card : "That player is gone from the sheets.";
     if (own) await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
@@ -246,6 +247,14 @@ async function showPage(interaction: ButtonInteraction | StringSelectMenuInterac
   const withMenu = own && !interaction.message.flags.has(MessageFlags.Ephemeral);
   const known = (CARD_PAGES as readonly string[]).includes(page) ? page : "overview";
   await interaction.editReply({ ...cardMessage(card, known, withMenu), allowedMentions: NO_PINGS });
+}
+
+/**
+ * Who a page is fetched for: the presser, since the page is private to them (their own private card, or a private
+ * copy of someone else's); none for the asker's old public card, which must not show intel to the channel.
+ */
+export function pageAsker(interaction: { user: { id: string }; message: { flags: { has(f: MessageFlags): boolean } } }, own: boolean): string | undefined {
+  return own && !interaction.message.flags.has(MessageFlags.Ephemeral) ? undefined : interaction.user.id;
 }
 
 /** The player themselves (linked with /iam) and R4/R5 may change a member's squads; R4/R5 those of anyone. */
@@ -261,7 +270,7 @@ const notYours = (p: CardPlayer) =>
 /** Change squads: the editor, only for the one who pressed it. */
 async function openEditor(interaction: ButtonInteraction | StringSelectMenuInteraction, name: string, d: PlayerCardDeps): Promise<void> {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const card = await fetchCard(name, d, false);
+  const card = await fetchCard(name, d, false, interaction.user.id);
   if (typeof card === "string" || !card.player) {
     await interaction.editReply(typeof card === "string" ? card : "That player is gone from the sheets.");
     return;
@@ -414,7 +423,7 @@ async function save(
     return;
   }
   d.log(`Squads of ${p.name} set by ${interaction.user.id}.`);
-  const fresh = await fetchCard(p.name, d, true);
+  const fresh = await fetchCard(p.name, d, true, interaction.user.id);
   const next = typeof fresh === "string" || !fresh.player ? card : fresh;
   const shown = usualSquads(next.player!).findIndex((h) => key(h) === key(focus)) + 1;
   await interaction.editReply(editorMessage(next, { shown: shown || 1 }, `${done} The card shows it the next time Squads is pressed.`));
