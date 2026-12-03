@@ -25,6 +25,7 @@ import { allianceEmbed, allianceNotFoundText, ambiguousText, matchOptions, playe
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
 import { syncGuide } from "./guide-forum.js";
 import { startScoresBoard } from "./scores-board.js";
+import { startShareBoard } from "./share-board.js";
 import { startRankWatch } from "./rank-watch.js";
 import { startOverlayWatch } from "./overlay-watch.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
@@ -66,6 +67,8 @@ export async function connect(w) {
             void syncGuide(ready, w.guide).catch((e) => w.log(`Guide forum not updated: ${String(e)}`));
         if (w.scores)
             startScoresBoard(ready, w.scores);
+        if (w.shares?.channelId)
+            startShareBoard(ready, w.shares);
         if (w.ranks)
             startRankWatch(ready, w.ranks);
         if (w.overlayPosts)

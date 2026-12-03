@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { PeopleList, readPeople } from "./cards/people.js";
 import { ConfigError, readConfig, SHEET_SETTINGS } from "./config.js";
 import { connect } from "./discord/client.js";
+import { webOrigin } from "./shares/shares.js";
 import { MemberList } from "./members/members.js";
 import { isOfficer } from "./members/officers.js";
 import { callWebApp, createSheet, SheetError } from "./sheet/sheet.js";
@@ -164,6 +165,9 @@ const client = await connect({
                 log,
             },
         }
+        : {}),
+    ...(webOrigin(config.sheets.members)
+        ? { shares: { callSheet, channelId: config.announceChannelId, origin: webOrigin(config.sheets.members), log } }
         : {}),
     ranks: { sheet, store: rankStore, now: () => new Date(), log },
     overlayPosts: {

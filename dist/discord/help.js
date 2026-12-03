@@ -52,7 +52,7 @@ export const MEMBER_HELP = [
         details: "Shows your own combat card, only to you: Might, readiness and what battle reports showed. Carlos takes the name " +
             "you told him with **/iam**. The buttons below it open " +
             "the other pages: Squads (the four usual squads and their latest upgrades), Event Lineups (the lineup that did " +
-            "best for each purpose or event, and for the Demon King which faction deals more), Gear (per hero: what they wear " +
+            "best for each purpose or event, led by what to field against today's Demon King, how hard it should hit and how far you are from the next damage reward), Gear (per hero: what they wear " +
             "against players and against monsters, the next star to buy; its menu suggests how to spread your pieces for PvP " +
             "or PvE), Skills (one squad at a time, picked from its menu: which skill to level next and each hero's skills in the " +
             "order to level them, from the hero's **Skill** tab you posted), Tech (every research tree and which to research next) " +
