@@ -7,11 +7,12 @@ import { OVERLAY_POSTS_PER_ROUND, OVERLAY_QUIET_MS, overlayGroups, overlayPostTe
 
 const start = new Date("2026-11-29T20:00:00Z");
 /** Upload `n`, `n` seconds after the start. */
-const upload = (n: number, count = 3, member = "Alpha"): OverlayUpload => ({
+const upload = (n: number, count = 3, member = "Alpha", via: OverlayUpload["via"] = "overlay"): OverlayUpload => ({
   uploadId: `ovl-pc-${String(n).padStart(4, "0")}`,
   member,
   at: new Date(start.getTime() + n * 1000),
   count,
+  via,
 });
 const ids = (groups: OverlayUpload[][]) => groups.map((g) => g.map((u) => u.uploadId.slice(-2)));
 const quietAfter = (n: number) => new Date(start.getTime() + n * 1000 + OVERLAY_QUIET_MS);
@@ -54,6 +55,11 @@ describe("overlayGroups", () => {
     const list = [upload(1, 10), upload(2), upload(3)];
     expect(ids(overlayGroups(list, new Date(start.getTime() + 10_000)))).toEqual([["01"]]);
     expect(ids(overlayGroups(list, quietAfter(3)))).toEqual([["01"], ["02", "03"]]);
+  });
+
+  it("keeps the overlay's and the website's uploads of a member in posts of their own", () => {
+    const groups = overlayGroups([upload(1, 2), upload(2, 2, "Alpha", "web"), upload(3, 2)], quietAfter(3));
+    expect(ids(groups)).toEqual([["01", "03"], ["02"]]);
   });
 
   it("keeps members apart, the oldest post first", () => {
@@ -115,5 +121,9 @@ describe("postOverlayUploads", () => {
 describe("overlayPostText", () => {
   it("names a member without a linked account in bold", () => {
     expect(overlayPostText("Beta", 1, undefined)).toBe("📷 **Beta** sent a screenshot with the overlay.");
+  });
+
+  it("says when the screenshots came from the website", () => {
+    expect(overlayPostText("Beta", 2, "222", "web")).toBe("📷 <@222> sent 2 screenshots on the website.");
   });
 });

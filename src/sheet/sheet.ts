@@ -19,18 +19,25 @@ export interface Sheet {
   sendPicture(picture: PictureToSend): Promise<string>;
   /** What these uploads earned once read (up to UPLOAD_RANKS_MAX IDs per call). */
   uploadRanks(uploadIds: readonly string[]): Promise<UploadRank[]>;
-  /** The overlay app's uploads that arrived since then (the sheet looks two days back at most), oldest first. */
+  /**
+   * The overlay app's uploads and the web page's shared uploads that arrived since then (two days back at most),
+   * oldest first.
+   */
   overlayUploads(since: Date): Promise<OverlayUpload[]>;
-  /** Picture `index` of an overlay upload (JPEG). */
+  /** Picture `index` of an upload overlayUploads listed (JPEG). */
   overlayPicture(uploadId: string, index: number): Promise<Uint8Array>;
 }
 
-/** An upload a member sent with the overlay app, straight to the sheet, not through Discord. */
+/**
+ * An upload a member sent straight to the web-app, not through Discord: with the overlay app, or shared from the
+ * web-app's upload page (a whispered one is never listed).
+ */
 export interface OverlayUpload {
   readonly uploadId: string;
   readonly member: string;
   readonly at: Date;
   readonly count: number;
+  readonly via: "overlay" | "web";
 }
 
 /** The most upload IDs one uploadRanks call takes (the sheet's limit). */
@@ -97,10 +104,11 @@ const uploadRankList = z.array(
 
 const overlayUploadList = z.array(
   z.object({
-    uploadId: z.string().regex(/^ovl-[A-Za-z0-9-]{4,36}$/),
+    uploadId: z.string().regex(/^(ovl-[A-Za-z0-9-]{4,36}|web-[a-f0-9]{32})$/),
     member: z.string().min(1),
     at: z.iso.datetime(),
     count: z.number().int().min(1).max(10),
+    via: z.enum(["overlay", "web"]).default("overlay"),
   }),
 );
 
