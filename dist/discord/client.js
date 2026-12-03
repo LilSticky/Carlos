@@ -19,7 +19,7 @@ import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_RESULT } from "../siege/si
 import { isKvkButton, kvkButton, startKvkBoard } from "./kvk-board.js";
 import { startDailyBoard } from "./daily-board.js";
 import { startQuestBoard } from "./quest-board.js";
-import { announce, HERE } from "./announce.js";
+import { announce, HERE, noPing } from "./announce.js";
 import { siegeButton, siegeNow, siegeResultButton, siegeResultForm, siegeResultsNow, startSiegeBoard } from "./siege-board.js";
 import { allianceEmbed, allianceNotFoundText, ambiguousText, matchOptions, playerNotFoundText, readAllianceAnswer, readPlayerAnswer, rosterOptions, } from "../tracker/tracker.js";
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
@@ -75,7 +75,7 @@ export async function connect(w) {
         if (interaction.guildId !== w.config.guildId)
             return;
         if (interaction.isAutocomplete())
-            void autocomplete(interaction, w);
+            void autocomplete(interaction, w).catch((e) => w.log(`Autocomplete failed: ${String(e)}`));
         else if ((interaction.isButton() || interaction.isStringSelectMenu()) && isPlayerCardComponent(interaction.customId)) {
             void playerCardComponent(interaction, cardDeps(w)).catch((e) => w.log(`Player card failed: ${String(e)}`));
         }
@@ -656,7 +656,7 @@ async function showText(interaction, key, post, isOfficer, w, codeBlock = !post 
     if (post && channelId) {
         // announcements go to the announcement channel with @here, wherever /lead post was typed
         const [first = "", ...rest] = toMessages(outcome.parts, codeBlock, 2000 - HERE.length - 1);
-        await announce(interaction.client, channelId, { content: `${HERE}\n${first}` }, true);
+        await announce(interaction.client, channelId, { content: `${HERE}\n${noPing(first)}` }, true);
         for (const content of rest)
             await announce(interaction.client, channelId, { content }, false);
         await interaction.editReply(`${exportText(outcome)} In <#${channelId}>.`);

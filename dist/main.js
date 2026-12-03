@@ -86,7 +86,10 @@ const client = await connect({
         now: () => new Date(),
         // only the web-app keeps Discord links (the sheets never did)
         ...(/\/door\/members$/.test(config.sheets.members)
-            ? { mirror: async (discordId, member) => void (await callSheet("members", "link", { discordId, name: member })) }
+            ? {
+                mirror: async (discordId, member) => void (await callSheet("members", "link", { discordId, name: member })),
+                unmirror: async (discordId) => void (await callSheet("members", "unlink", { discordId })),
+            }
             : {}),
     },
     upload: {

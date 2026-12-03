@@ -18,8 +18,17 @@ export async function assignName(discordId, typed, deps) {
     const member = await lookUp(typed, deps);
     if (typeof member !== "string")
         return member;
+    const previous = deps.links.holderOf(member, discordId);
     deps.links.release(member);
     deps.links.link(discordId, member, deps.now());
+    if (previous) {
+        try {
+            await deps.unmirror?.(previous);
+        }
+        catch {
+            // best effort like mirrorLink; an officer can repeat /lead link
+        }
+    }
     await mirrorLink(discordId, member, deps);
     return { kind: "linked", member };
 }

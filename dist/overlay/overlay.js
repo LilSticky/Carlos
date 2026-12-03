@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SheetError } from "../sheet/sheet.js";
-const newKey = z.object({ key: z.string().regex(/^lapo_[0-9a-f]{64}$/), member: z.string().min(1) });
+// the sheets made "lapo_" + 64 hex; the web-app's door makes 24 random bytes as base64url (32 characters)
+const newKey = z.object({ key: z.string().regex(/^(lapo_[0-9a-f]{64}|[A-Za-z0-9_-]{32})$/), member: z.string().min(1) });
 const revoked = z.object({ revoked: z.boolean(), member: z.string().min(1) });
 /** The prefix of a connect code, so the app can tell it from anything else pasted. */
 export const CONNECT_PREFIX = "LAPO1.";

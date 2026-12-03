@@ -40,6 +40,8 @@ function readable(schema, value) {
         throw new SheetError("The alliance sheet sent an answer Carlos cannot read.", true);
     return parsed.data;
 }
+/** The web-app's door for an area (https://<host>/door/<area>), which took over from the sheets' /exec links. */
+const DOOR = /^https:\/\/[^/]+\/door\/[a-z]+$/i;
 /**
  * One call to a sheet's web app: { secret, action, ...extra } as JSON. Returns the answer when ok, else throws a
  * SheetError with the sheet's own text (or a setup problem). Bot.js in the sheets takes { action, args } and
@@ -53,7 +55,9 @@ export async function callWebApp(options, action, extra = {}) {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ secret: options.secret, action, ...extra }),
-            redirect: "follow",
+            // Apps Script answers with a redirect to script.googleusercontent.com; the web-app's door never redirects, and a
+            // 307/308 to another host would carry the secret along in the body
+            redirect: DOOR.test(options.url) ? "error" : "follow",
             signal: AbortSignal.timeout(timeoutMs),
         });
     }
