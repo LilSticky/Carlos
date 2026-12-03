@@ -39,7 +39,7 @@ import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_RESULT } from "../siege/si
 import { isKvkButton, kvkButton, startKvkBoard, type KvkDeps } from "./kvk-board.js";
 import { startDailyBoard, type DailyDeps } from "./daily-board.js";
 import { startQuestBoard, type QuestDeps } from "./quest-board.js";
-import { announce, HERE } from "./announce.js";
+import { announce, HERE, noPing } from "./announce.js";
 import { siegeButton, siegeNow, siegeResultButton, siegeResultForm, siegeResultsNow, startSiegeBoard, type SiegeDeps } from "./siege-board.js";
 import {
   allianceEmbed,
@@ -134,7 +134,7 @@ export async function connect(w: Wiring): Promise<Client> {
 
   client.on(Events.InteractionCreate, (interaction) => {
     if (interaction.guildId !== w.config.guildId) return;
-    if (interaction.isAutocomplete()) void autocomplete(interaction, w);
+    if (interaction.isAutocomplete()) void autocomplete(interaction, w).catch((e: unknown) => w.log(`Autocomplete failed: ${String(e)}`));
     else if ((interaction.isButton() || interaction.isStringSelectMenu()) && isPlayerCardComponent(interaction.customId)) {
       void playerCardComponent(interaction, cardDeps(w)).catch((e: unknown) => w.log(`Player card failed: ${String(e)}`));
     } else if (interaction.isStringSelectMenu() && interaction.customId === CARD_MENU) {
@@ -709,7 +709,7 @@ async function showText(
   if (post && channelId) {
     // announcements go to the announcement channel with @here, wherever /lead post was typed
     const [first = "", ...rest] = toMessages(outcome.parts, codeBlock, 2000 - HERE.length - 1);
-    await announce(interaction.client, channelId, { content: `${HERE}\n${first}` }, true);
+    await announce(interaction.client, channelId, { content: `${HERE}\n${noPing(first)}` }, true);
     for (const content of rest) await announce(interaction.client, channelId, { content }, false);
     await interaction.editReply(`${exportText(outcome)} In <#${channelId}>.`);
     return;

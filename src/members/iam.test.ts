@@ -53,4 +53,19 @@ describe("assignName", () => {
     expect(d.links.memberOf("1")).toBeUndefined();
     expect(d.links.memberOf("2")).toBe("Alpha");
   });
+
+  it("takes the name from the old account in the web-app too", async () => {
+    const sent: string[] = [];
+    const d = deps({
+      mirror: async (id, member) => void sent.push(`link ${id}=${member}`),
+      unmirror: async (id) => void sent.push(`unlink ${id}`),
+    });
+    await claimName("111111111111111111", "Alpha", d);
+    sent.length = 0;
+    await assignName("222222222222222222", "alpha", d);
+    expect(sent).toEqual(["unlink 111111111111111111", "link 222222222222222222=Alpha"]);
+    sent.length = 0;
+    await assignName("333333333333333333", "Bravo", d);
+    expect(sent).toEqual(["link 333333333333333333=Bravo"]);
+  });
 });

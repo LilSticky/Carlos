@@ -110,6 +110,9 @@ function readable<T>(schema: z.ZodType<T>, value: unknown): T {
   return parsed.data;
 }
 
+/** The web-app's door for an area (https://<host>/door/<area>), which took over from the sheets' /exec links. */
+const DOOR = /^https:\/\/[^/]+\/door\/[a-z]+$/i;
+
 export interface SheetOptions {
   readonly url: string;
   readonly secret: string;
@@ -134,7 +137,9 @@ export async function callWebApp(
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ secret: options.secret, action, ...extra }),
-      redirect: "follow",
+      // Apps Script answers with a redirect to script.googleusercontent.com; the web-app's door never redirects, and a
+      // 307/308 to another host would carry the secret along in the body
+      redirect: DOOR.test(options.url) ? "error" : "follow",
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {

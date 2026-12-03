@@ -17,6 +17,11 @@ export interface IamDeps {
    * (members action `link`). Best effort: Carlos's own link stands even when the web-app does not answer.
    */
   readonly mirror?: (discordId: string, member: string) => Promise<void>;
+  /**
+   * Takes a link away in the web-app too (members action `unlink`), when /lead link moves a name to another account:
+   * the web-app keys its links by Discord account, so the old account would otherwise keep signing in as that member.
+   */
+  readonly unmirror?: (discordId: string) => Promise<void>;
 }
 
 export type IamOutcome =
@@ -41,8 +46,16 @@ export async function claimName(discordId: string, typed: string, deps: IamDeps)
 export async function assignName(discordId: string, typed: string, deps: IamDeps): Promise<IamOutcome> {
   const member = await lookUp(typed, deps);
   if (typeof member !== "string") return member;
+  const previous = deps.links.holderOf(member, discordId);
   deps.links.release(member);
   deps.links.link(discordId, member, deps.now());
+  if (previous) {
+    try {
+      await deps.unmirror?.(previous);
+    } catch {
+      // best effort like mirrorLink; an officer can repeat /lead link
+    }
+  }
   await mirrorLink(discordId, member, deps);
   return { kind: "linked", member };
 }

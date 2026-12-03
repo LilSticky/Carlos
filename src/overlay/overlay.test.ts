@@ -30,6 +30,13 @@ describe("overlayKey", () => {
     expect(JSON.parse(Buffer.from(code.slice(CONNECT_PREFIX.length), "base64url").toString("utf8"))).toEqual({ url: URL, key: KEY });
   });
 
+  it("takes the web-app door's key (24 random bytes as base64url)", async () => {
+    const doorKey = Buffer.alloc(24, 7).toString("base64url");
+    const door = "https://web.example/door/members";
+    const d = deps({ callSheet: async () => ({ key: doorKey, member: "Alpha" }), membersUrl: door });
+    expect(await overlayKey("1", false, d)).toEqual({ kind: "key", member: "Alpha", code: connectCode(door, doorKey) });
+  });
+
   it("turns the key off", async () => {
     const d = deps();
     expect(await overlayKey("1", true, d)).toEqual({ kind: "revoked", member: "Alpha", had: true });

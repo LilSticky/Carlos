@@ -146,7 +146,11 @@ export function cardMessage(card: CardAnswer, page: CardPage, withMenu: boolean)
       ),
     );
   }
-  const others = card.matches.filter((m) => m.name !== p.name).slice(0, 25);
+  // one option per name: Discord refuses a menu with two equal values (the same name seen in two Kingdoms)
+  const others = card.matches
+    .filter((m) => m.name !== p.name)
+    .filter((m, i, all) => all.findIndex((o) => o.name.slice(0, 100) === m.name.slice(0, 100)) === i)
+    .slice(0, 25);
   if (withMenu && others.length) {
     components.push(
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(

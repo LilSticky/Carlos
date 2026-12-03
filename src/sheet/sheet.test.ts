@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSheet, NOT_CONNECTED, SheetError } from "./sheet.js";
+import { callWebApp, createSheet, NOT_CONNECTED, SheetError } from "./sheet.js";
 
 const URL_ = "https://script.google.com/macros/s/abc/exec";
 const SECRET = "a-secret-that-is-long-enough";
@@ -107,5 +107,23 @@ describe("sheet", () => {
   it("says when the sheet answers with an HTTP error", async () => {
     const f = fakeFetch(() => new Response("busy", { status: 503 }));
     await expect(createSheet({ url: URL_, secret: SECRET, fetch: f.fetch }).members()).rejects.toThrow(/HTTP 503/);
+  });
+});
+
+describe("callWebApp redirects", () => {
+  const ok = () => new Response(JSON.stringify({ ok: true, result: {} }), { headers: { "content-type": "application/json" } });
+  const redirectOf = async (url: string) => {
+    let seen: RequestInit["redirect"];
+    const fetch = (async (_u: string | URL | Request, init?: RequestInit) => {
+      seen = init?.redirect;
+      return ok();
+    }) as typeof globalThis.fetch;
+    await callWebApp({ url, secret: SECRET, fetch }, "members");
+    return seen;
+  };
+
+  it("follows the Apps Script redirect but never one from the web-app's door, which would carry the secret along", async () => {
+    expect(await redirectOf(URL_)).toBe("follow");
+    expect(await redirectOf("https://web.example/door/members")).toBe("error");
   });
 });

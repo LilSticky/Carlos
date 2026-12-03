@@ -157,3 +157,21 @@ describe("pageAsker", () => {
     expect(pageAsker(press(false), true)).toBeUndefined();
   });
 });
+
+describe("menu of other matches", () => {
+  it("offers a name seen in two Kingdoms once, since Discord refuses equal values", () => {
+    const card = readCard({
+      matches: [
+        { name: "Alpha", kingdom: "330", member: true },
+        { name: "Alphabet", kingdom: "330", alliance: "ABC" },
+        { name: "Alphabet", kingdom: "401", alliance: "XYZ" },
+        { name: "Alphanumeric", kingdom: "401" },
+      ],
+      player: { name: "Alpha", member: true },
+    })!;
+    const menu = cardMessage(card, "overview", true)
+      .components.flatMap((r) => r.toJSON().components as { custom_id?: string; options?: { value: string }[] }[])
+      .find((c) => c.custom_id === "card");
+    expect(menu?.options?.map((o) => o.value)).toEqual(["Alphabet", "Alphanumeric"]);
+  });
+});
