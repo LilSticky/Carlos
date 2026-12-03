@@ -277,3 +277,44 @@ describe("texts", () => {
     expect(epigraphText("a/a/b")).toBe("2× a, b");
   });
 });
+
+describe("the Demon King advice", () => {
+  const advice = {
+    day: "2026-12-04", nextDay: false, form: "Ranger", counter: "Warlock", from: "guide", bonus: 15, counterHeroes: 4,
+    lineup: [
+      { hero: "Hero H", faction: "Warrior", might: 7000000, mightUnknown: false, front: true, why: "raises the team's damage against monsters" },
+      { hero: "Hero S", faction: "Warlock", might: 0, mightUnknown: true, front: true, why: "Warlock: +50% against this form; Might not seen yet" },
+      { hero: "Hero A", faction: "Warlock", might: 9000000, mightUnknown: false, front: false, why: "Warlock: +50% against this form; damage dealer" },
+    ],
+    estimate: 450000000, estimateHits: 2, best: { damage: 500000000, day: "2026-12-01", heroes: [] }, bestToday: null,
+    thresholds: { best: 700000000, reached: 1, of: 3, next: 1000000000, gap: 300000000, until: "2026-12-14", daysLeft: 11 },
+    tips: ["Use all 10 attacks."],
+  };
+
+  it("leads the Event Lineups page, which it opens on its own", () => {
+    const withKing = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: Record<string, unknown> } };
+    withKing.player.intel.setups = [];
+    withKing.player.intel.demonKing = advice;
+    const card = readCard(withKing)!;
+    expect(pageAvailable(card.player!, "lineups")).toBe(true);
+    const [page] = cardPage(card, "lineups");
+    const field = page!.fields![0]!;
+    expect(field.name).toBe("Demon King today: Ranger form");
+    expect(field.value.split("\n")).toEqual([
+      "Warlock heroes deal 50% more to it.",
+      "One hit about **450M**, best so far **500M** (01.12.), lineup bonus 15%.",
+      "Next damage reward at **1B**: 300M to go (1 of 3 reached). Claim until 14.12., 11 days left.",
+      "Front: **Hero H** 7M (raises the team's damage against monsters)",
+      "Front: **Hero S** (Warlock: +50% against this form; Might not seen yet)",
+      "Back: **Hero A** 9M (Warlock: +50% against this form; damage dealer)",
+      "-# Use all 10 attacks.",
+    ]);
+  });
+
+  it("leaves the field out without a lineup, and a bad answer does not break the card", () => {
+    const bad = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: Record<string, unknown> } };
+    bad.player.intel.setups = [];
+    bad.player.intel.demonKing = "nonsense";
+    expect(pageAvailable(readCard(bad)!.player!, "lineups")).toBe(false);
+  });
+});

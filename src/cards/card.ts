@@ -107,6 +107,33 @@ const ravenInfo = z.object({
   seen: str,
 });
 
+/** What to field against today's Demon King Blight (web-app intel/king.ts KingAdvice). */
+const demonKing = z.object({
+  day: z.string().catch(""),
+  nextDay: z.boolean().catch(false),
+  form: z.string().catch(""),
+  counter: z.string().catch(""),
+  lineup: z
+    .array(z.object({ hero: z.string(), faction: str, might: num, mightUnknown: z.boolean().catch(false), front: z.boolean().catch(false), why: str }))
+    .catch([]),
+  from: z.string().catch(""),
+  bonus: num,
+  counterHeroes: num,
+  estimate: z.number().nullable().catch(null),
+  estimateHits: num,
+  best: z.object({ damage: z.number(), day: z.string().catch(""), heroes: z.array(z.string()).catch([]) }).nullable().catch(null),
+  bestToday: z.number().nullable().catch(null),
+  thresholds: z
+    .object({
+      best: z.number().catch(0), reached: z.number().catch(0), of: z.number().catch(0), next: z.number().nullable().catch(null),
+      gap: z.number().nullable().catch(null), until: z.string().catch(""), daysLeft: z.number().catch(0),
+    })
+    .nullable()
+    .catch(null),
+  tips: z.array(z.string()).catch([]),
+});
+export type CardDemonKing = z.infer<typeof demonKing>;
+
 const player = z.object({
   name: z.string(),
   member: z.boolean().catch(false),
@@ -165,6 +192,7 @@ const player = z.object({
       ravenInfo: ravenInfo.optional().catch(undefined),
       techTrees: z.array(z.object({ tree: z.string(), percent: z.number(), seen: str })).catch([]),
       gear: z.array(gearPiece).catch([]),
+      demonKing: demonKing.nullable().optional().catch(undefined),
     })
     .optional()
     .catch(undefined),
@@ -495,6 +523,37 @@ export function demonKingCheck(form: string, factions: string | undefined, heroe
 }
 
 /**
+ * The Demon King advice of the web-app as one field: today's form and the faction that deals +50%, the five heroes
+ * to field (front first) with why, the estimate of one hit, the best hit against the next damage reward and the
+ * days left to claim, then the guides' tips.
+ */
+export function demonKingField(k: CardDemonKing): APIEmbedField {
+  const out: string[] = [];
+  if (k.counter) out.push(`${k.counter} heroes deal 50% more to it.`);
+  const facts = [
+    k.estimate !== null ? `One hit about **${short(k.estimate)}**` : "",
+    k.best ? `best so far **${short(k.best.damage)}** (${dayMonth(k.best.day)})` : "",
+    k.bonus ? `lineup bonus ${k.bonus}%` : "",
+  ].filter(Boolean);
+  if (facts.length) out.push(facts.join(", ") + ".");
+  const t = k.thresholds;
+  if (t && t.daysLeft > 0) {
+    out.push(
+      t.next !== null
+        ? `Next damage reward at **${short(t.next)}**: ${short(t.gap ?? 0)} to go (${t.reached} of ${t.of} reached). ` +
+            `Claim until ${dayMonth(t.until)}, ${t.daysLeft === 1 ? "last day today" : `${t.daysLeft} days left`}.`
+        : `All ${t.of} damage rewards reached: claim them until ${dayMonth(t.until)}.`,
+    );
+  }
+  for (const h of k.lineup) {
+    const might = h.mightUnknown || !h.might ? "" : ` ${short(h.might)}`;
+    out.push(`${h.front ? "Front" : "Back"}: **${h.hero}**${might}${h.why ? ` (${h.why})` : ""}`);
+  }
+  for (const tip of k.tips) out.push(`-# ${tip}`);
+  return { name: `Demon King ${k.nextDay ? "tomorrow" : "today"}: ${k.form} form`, value: cut(out.join("\n"), 1024) };
+}
+
+/**
  * The lineups that did best per purpose (Top Setups of the vault), kept apart from the everyday squads: the one
  * that did best for each purpose (bestOfPurpose), one per form of the Demon King Blight. A lineup that is the
  * best for several purposes is shown once, with each of them.
@@ -519,6 +578,8 @@ function lineupsEmbed(p: CardPlayer): APIEmbed {
     const checks = same.filter((r) => r.group === "Demon King").flatMap((r) => demonKingCheck(label(r), r.factions, heroNames(r.heroes)));
     fields.push({ name: groups.join(" · "), value: cut([...text, heroLines(same[0]!.heroes), ...[...new Set(checks)].map((c) => `-# ${c}`)].join("\n"), 1024) });
   }
+  const king = p.intel?.demonKing;
+  if (king?.lineup.length) fields.unshift(demonKingField(king));
   return {
     color: colorOf(p),
     title: `${p.name} · Event Lineups`,
@@ -686,7 +747,7 @@ export function pageAvailable(p: CardPlayer, page: CardPage): boolean {
     case "squads":
       return usualSquads(p).length > 0;
     case "lineups":
-      return (i?.setups ?? []).some((r) => !SETUPS_NOT_ON_CARD.has(r.group));
+      return (i?.setups ?? []).some((r) => !SETUPS_NOT_ON_CARD.has(r.group)) || !!i?.demonKing?.lineup.length;
     case "gear":
       return (i?.gear ?? []).length > 0 || (i?.heroes ?? []).some((h) => gearPieces(h));
     case "gearPvp":
