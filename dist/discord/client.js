@@ -449,7 +449,7 @@ function cardDeps(w) {
     return { callSheet: w.callSheet, isOfficer: w.isOfficer, memberOf: (id) => w.iam.links.memberOf(id), log: w.log };
 }
 /** Asks Alliance Statistics for a card; the error text when it cannot. */
-const fetchCard = (query, w) => fetchPlayerCard(query, cardDeps(w), false);
+const fetchCard = (query, w, asker) => fetchPlayerCard(query, cardDeps(w), false, asker);
 /** /player: the asker's own combat card, under the name linked with /iam, only to them. */
 async function player(interaction, w) {
     const member = w.upload.memberOf(interaction.user.id);
@@ -464,7 +464,8 @@ async function player(interaction, w) {
  * (`search`) takes the best match of a name or part of it, with the menu to the other matches.
  */
 async function showCard(interaction, query, search, w) {
-    const card = await fetchCard(query, w);
+    // always a private answer, so the card may carry the asker's intel
+    const card = await fetchCard(query, w, interaction.user.id);
     if (typeof card === "string") {
         await fail(interaction, card);
         return;
@@ -498,7 +499,8 @@ async function pickCard(interaction, w) {
             await interaction.editReply(content);
         return;
     }
-    const card = await fetchCard(picked, w);
+    // the intel parts only when the answer stays private: an old public card is switched without them
+    const card = await fetchCard(picked, w, !own || interaction.message.flags.has(MessageFlags.Ephemeral) ? interaction.user.id : undefined);
     if (typeof card === "string" || !card.player) {
         const content = typeof card === "string" ? card : "That player is gone from the sheets.";
         if (own)

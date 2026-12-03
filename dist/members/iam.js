@@ -10,6 +10,7 @@ export async function claimName(discordId, typed, deps) {
     if (deps.links.holderOf(member, discordId))
         return { kind: "taken", member };
     deps.links.link(discordId, member, deps.now());
+    await mirrorLink(discordId, member, deps);
     return { kind: "linked", member };
 }
 /** /lead link: an officer sets which member a Discord account is, taking the name from any other account. */
@@ -19,6 +20,7 @@ export async function assignName(discordId, typed, deps) {
         return member;
     deps.links.release(member);
     deps.links.link(discordId, member, deps.now());
+    await mirrorLink(discordId, member, deps);
     return { kind: "linked", member };
 }
 async function lookUp(typed, deps) {
@@ -30,5 +32,13 @@ async function lookUp(typed, deps) {
         return { kind: "failed", error: e instanceof SheetError ? e.message : "Something went wrong. Please try again." };
     }
     return findMember(names, typed) ?? { kind: "unknown", typed: typed.trim() };
+}
+async function mirrorLink(discordId, member, deps) {
+    try {
+        await deps.mirror?.(discordId, member);
+    }
+    catch {
+        // the web-app gets the link with the next /iam or the link import; the member is linked in Carlos either way
+    }
 }
 //# sourceMappingURL=iam.js.map

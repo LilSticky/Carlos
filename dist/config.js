@@ -17,10 +17,11 @@ export const SHEET_SETTINGS = {
     members: "MEMBERS_URL",
     siege: "SIEGE_URL",
 };
+// the sheet's /exec link, or since the switch-over the web-app's door for that area (https://<host>/door/<area>)
 const execLink = z
     .string()
     .trim()
-    .regex(/^https:\/\/script\.google\.com\/\S+\/exec$/, "must be the /exec link of the sheet's web app");
+    .regex(/^https:\/\/(script\.google\.com\/\S+\/exec|[a-z0-9.-]+(:\d+)?\/door\/[a-z]+)$/i, "must be the /exec link of the sheet's web app or the web-app's https://<host>/door/<area> address");
 const snowflake = z.string().trim().regex(/^\d{17,20}$/, "must be a Discord ID (17 to 20 digits)");
 const schema = z.object({
     DISCORD_TOKEN: z.string().trim().min(1, "is missing"),
