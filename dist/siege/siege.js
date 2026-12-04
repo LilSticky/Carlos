@@ -120,8 +120,67 @@ function fields(name, lines) {
         out.push({ name: out.length ? `${name} (continued)` : name, value });
     return out;
 }
+function totalsLine(plan) {
+    const alone = plan.attacked.reduce((n, t) => n + t.alone, 0);
+    const withHelp = plan.attacked.reduce((n, t) => n + t.withHelp, 0);
+    return `With this plan: **${withHelp} of ${plan.attacked.length * WAVES} waves** (${alone} without help).`;
+}
+/** The Show my part button under the public plan card; carries the siege's key. */
+export const SIEGE_PART = "siege-part:";
 /**
- * The plan as a short post: what to do first (each helper's squads, one line per helper), then who gets help, then
+ * The plan card for the alliance channel: start, what to do and the totals, but no orders and no names. Each member
+ * sees their own part privately (Show my part); officers get the whole plan with /lead siege.
+ */
+export function publicPlanEmbed(plan) {
+    return {
+        title: `Undead Siege - Stage ${plan.stage}: defense plan`,
+        color: GREEN,
+        description: [
+            `Starts at ${stamp(plan.start)} (${stamp(plan.start, "R")}).`,
+            "Press **Show my part** to see where to send your squads and who reinforces you; only you see the answer. " +
+                "Send your squads **before the first wave**, and do not relocate.",
+            "",
+            totalsLine(plan),
+        ].join("\n"),
+        fields: [],
+        footer: { text: `Positions: ${plan.positions} (server time).` },
+    };
+}
+const partAnswer = z.object({
+    run: z.string(),
+    member: z.string(),
+    plan: z
+        .object({
+        attacked: z.boolean(),
+        why: z.string(),
+        alone: z.number().nullable(),
+        withHelp: z.number().nullable(),
+        reinforcedBy: z.array(z.string()),
+        sendTo: z.array(z.object({ squad: z.string(), target: z.string(), distance: z.number().nullable() })),
+    })
+        .nullable(),
+});
+export function readPart(raw) {
+    const p = partAnswer.safeParse(raw);
+    return p.success ? p.data : undefined;
+}
+/** One member's part of the plan, for the private answer to Show my part. */
+export function partText(a) {
+    const p = a.plan;
+    if (!p)
+        return "There is no defense plan for this Undead Siege yet.";
+    const send = p.sendTo.length
+        ? `**Send** ${p.sendTo.map((o) => `${o.squad} to ${o.target}${o.distance === null ? "" : ` (${o.distance} tiles)`}`).join(" · ")}, before the first wave.`
+        : "**Send** nothing: keep your squads home.";
+    const own = !p.attacked
+        ? `**Your sanctuary** is not in the plan${p.why ? ` (${p.why})` : ""}.`
+        : p.reinforcedBy.length
+            ? `**Your sanctuary**: ${p.alone ?? "?"} waves alone, ${p.withHelp ?? "?"} with help from ${p.reinforcedBy.join(", ")}.`
+            : `**Your sanctuary**: ${p.alone ?? "?"} waves alone, nobody is planned to reinforce you.`;
+    return [`Your part, ${a.member}:`, send, own].join("\n").slice(0, 1900);
+}
+/**
+ * The whole plan, for officers only (/lead siege): what to do first (each helper's squads, one line per helper), then who gets help, then
  * the weakest members nobody could help. The full list of every member's waves stays in the sheet.
  */
 export function planEmbeds(plan) {
@@ -139,9 +198,6 @@ export function planEmbeds(plan) {
         .sort((a, b) => a.alone - b.alone)
         .map((t) => `${t.name}: ${t.alone} → ${t.withHelp} waves`);
     const atRisk = plan.attacked.filter((t) => t.withHelp === t.alone && t.alone < WAVES).sort((a, b) => a.alone - b.alone);
-    const alone = plan.attacked.reduce((n, t) => n + t.alone, 0);
-    const withHelp = plan.attacked.reduce((n, t) => n + t.withHelp, 0);
-    const total = plan.attacked.length * WAVES;
     const all = [
         ...(sends.length
             ? fields("Send your squads", sends)
@@ -166,7 +222,7 @@ export function planEmbeds(plan) {
             `Starts at ${stamp(plan.start)} (${stamp(plan.start, "R")}).`,
             "Send your squads as reinforcements **before the first wave**, and do not relocate.",
             "",
-            `With this plan: **${withHelp} of ${total} waves** (${alone} without help).`,
+            totalsLine(plan),
         ].join("\n"),
         fields: [],
     };

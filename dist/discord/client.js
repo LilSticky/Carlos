@@ -17,12 +17,12 @@ import { findHelp, helpDetails, helpOverview } from "./help.js";
 import { exportText, iamText, linkText, loginCodeText, overlayText, queuedText, uploadText } from "./texts.js";
 import { loginCode } from "../members/login-code.js";
 import { overlayKey } from "../overlay/overlay.js";
-import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_RESULT } from "../siege/siege.js";
+import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_PART, SIEGE_RESULT } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard } from "./kvk-board.js";
 import { startDailyBoard } from "./daily-board.js";
 import { startQuestBoard } from "./quest-board.js";
 import { announce, HERE, noPing } from "./announce.js";
-import { siegeButton, siegeNow, siegeResultButton, siegeResultForm, siegeResultsNow, startSiegeBoard } from "./siege-board.js";
+import { siegeButton, siegeNow, siegePartButton, siegeResultButton, siegeResultForm, siegeResultsNow, startSiegeBoard } from "./siege-board.js";
 import { allianceEmbed, allianceNotFoundText, ambiguousText, matchOptions, playerNotFoundText, readAllianceAnswer, readPlayerAnswer, rosterOptions, } from "../tracker/tracker.js";
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
 import { syncGuide } from "./guide-forum.js";
@@ -110,6 +110,9 @@ export async function connect(w) {
         }
         else if (interaction.isButton() && (interaction.customId.startsWith(SIEGE_BUTTON) || interaction.customId.startsWith(SIEGE_LEAVE)) && w.siege) {
             void siegeButton(interaction, w.siege).catch((e) => w.log(`Siege sign-up failed: ${String(e)}`));
+        }
+        else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_PART) && w.siege) {
+            void siegePartButton(interaction, w.siege).catch((e) => w.log(`Siege part failed: ${String(e)}`));
         }
         else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_RESULT) && w.siege) {
             void siegeResultButton(interaction, w.siege).catch((e) => w.log(`Siege result form failed: ${String(e)}`));

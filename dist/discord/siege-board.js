@@ -1,11 +1,25 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, } from "discord.js";
 import { SheetError } from "../sheet/sheet.js";
-import { dueNow, FORM_HELD, FORM_REINFORCED, inviteEmbed, planEmbeds, planHelpers, readHeld, readJoin, readLeave, readNext, readPlan, readResult, readResults, resultEmbed, resultFields, resultReply, SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_RESULT, stamp, } from "../siege/siege.js";
+import { dueNow, FORM_HELD, FORM_REINFORCED, inviteEmbed, partText, planEmbeds, planHelpers, publicPlanEmbed, readHeld, readJoin, readLeave, readNext, readPart, readPlan, readResult, readResults, resultEmbed, resultFields, resultReply, SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_PART, SIEGE_RESULT, stamp, } from "../siege/siege.js";
 import { announce, HERE } from "./announce.js";
 const TICK_MS = 60_000;
 const ASK_MS = 5 * 60_000;
 function participateRow(run) {
     return new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(SIEGE_BUTTON + run).setLabel("Participate").setStyle(ButtonStyle.Success), new ButtonBuilder().setCustomId(SIEGE_LEAVE + run).setLabel("Stay out").setStyle(ButtonStyle.Secondary));
+}
+/** Show my part under the public plan card: each member's own orders, privately. */
+function partRow(run) {
+    return new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(SIEGE_PART + run).setLabel("Show my part").setStyle(ButtonStyle.Primary));
+}
+/** The plan card everybody sees: no orders, no names; the members whose squads are needed are mentioned. */
+function publicPlan(plan, d) {
+    const m = mentionLine(plan, d);
+    return {
+        ...(m.content ? { content: m.content } : {}),
+        embeds: [publicPlanEmbed(plan)],
+        components: [partRow(plan.run)],
+        allowedMentions: { users: m.users },
+    };
 }
 function resultRow(run) {
     return new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(SIEGE_RESULT + run).setLabel("Report result").setStyle(ButtonStyle.Primary));
@@ -113,8 +127,7 @@ async function postPlan(client, run, channelId, d) {
         return;
     }
     const channel = await textChannel(client, channelId);
-    const m = mentionLine(plan, d);
-    await channel.send({ ...(m.content ? { content: m.content } : {}), embeds: planEmbeds(plan), allowedMentions: { users: m.users } });
+    await channel.send(publicPlan(plan, d));
     d.store.planned(run, channelId, d.now());
     await closeInvite(client, plan, d);
     d.log(`Siege ${run}: plan posted (${plan.orders.length} squads).`);
@@ -283,7 +296,7 @@ export async function siegeResultsNow(interaction, d) {
     await interaction.editReply(`Result card for the Undead Siege at ${stamp(results.start)} posted here.`);
     d.log(`Siege ${results.run}: result card posted by ${interaction.user.id} (/lead siege-results).`);
 }
-/** /lead siege: makes the plan now and posts it in this channel (the asker's reply is deferred, privately). */
+/** /lead siege: makes the plan now, posts the card without orders in this channel and shows the asker the whole plan privately (the reply is deferred). */
 export async function siegeNow(interaction, d) {
     let run = "";
     try {
@@ -308,9 +321,36 @@ export async function siegeNow(interaction, d) {
         await interaction.editReply("Carlos cannot post in this channel.");
         return;
     }
-    const m = mentionLine(plan, d);
-    await channel.send({ ...(m.content ? { content: m.content } : {}), embeds: planEmbeds(plan), allowedMentions: { users: m.users } });
-    await interaction.editReply(`Plan for the Undead Siege at ${stamp(plan.start)} posted: ${plan.summary}`);
+    await channel.send(publicPlan(plan, d));
+    // the whole plan with every order only for the officer who asked
+    await interaction.editReply({
+        content: `Plan for the Undead Siege at ${stamp(plan.start)} posted here without orders: ${plan.summary} The whole plan, only for you:`,
+        embeds: planEmbeds(plan),
+        allowedMentions: { parse: [] },
+    });
     d.log(`Siege ${run}: plan posted by ${interaction.user.id} (/lead siege).`);
+}
+/** Show my part: the linked member's own orders and who reinforces them, only for them. */
+export async function siegePartButton(interaction, d) {
+    const run = interaction.customId.slice(SIEGE_PART.length);
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const member = d.memberOf(interaction.user.id);
+    if (!member) {
+        await interaction.editReply("Carlos does not know who you are in the game yet. Link your account with /iam first, then press Show my part again.");
+        return;
+    }
+    let answer;
+    try {
+        answer = readPart(await d.callSheet("siege", "part", { run, member }));
+    }
+    catch (e) {
+        await interaction.editReply(e instanceof SheetError ? e.message : "Something went wrong. Please try again.");
+        return;
+    }
+    if (!answer) {
+        await interaction.editReply("The Undead Siege sheet sent an answer Carlos cannot read.");
+        return;
+    }
+    await interaction.editReply({ content: partText(answer), allowedMentions: { parse: [] } });
 }
 //# sourceMappingURL=siege-board.js.map

@@ -104,7 +104,7 @@ export function guidePosts(ctx) {
     }
     if (ctx.sheets.siege) {
         announced.push("## Undead Siege\nBefore each siege: press **Participate**, or **Stay out** if your plans change. Shortly before the start " +
-            "Carlos posts the defense plan. If you are mentioned, send your squads. After the siege Carlos asks how it went: press " +
+            "Carlos posts the defense plan. Press **Show my part** under it: only you see where to send your squads and who reinforces you. If you are mentioned, your squads are needed. After the siege Carlos asks how it went: press " +
             "**Report result** and tell up to which wave your sanctuary held and who you reinforced.");
     }
     if (ctx.sheets.members) {
