@@ -10,13 +10,13 @@ const lead = (sheets: Sheets) => buildCommands(sheets).find((c) => c.name === "l
 const subcommands = (sheets: Sheets) => lead(sheets)?.options?.map((o) => o.name);
 
 describe("buildCommands", () => {
-  it("offers only /iam, /whisper, /overlay and /lead without links to the other sheets", () => {
-    expect(buildCommands({}).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "help", "lead"]);
+  it("offers only /iam, /whisper, /recorder and /lead without links to the other sheets", () => {
+    expect(buildCommands({}).map((c) => c.name)).toEqual(["iam", "whisper", "recorder", "help", "lead"]);
   });
 
   it("offers /login, private to the member, only when Alliance Members is the web-app's door", () => {
     const names = buildCommands({ members: "https://web.example/door/members" }).map((c) => c.name);
-    expect(names.slice(0, 4)).toEqual(["iam", "whisper", "overlay", "login"]);
+    expect(names.slice(0, 4)).toEqual(["iam", "whisper", "recorder", "login"]);
     expect(buildCommands({ members: url }).map((c) => c.name)).not.toContain("login");
     const help = buildCommands({ members: "https://web.example/door/members" }).find((c) => c.name === "help");
     const command = help?.options?.[0];
@@ -24,7 +24,7 @@ describe("buildCommands", () => {
   });
 
   it("puts /farms, /tracker and /alliance with Alliance Members, which keeps the list and the tracker key", () => {
-    expect(buildCommands({ members: url }).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "farms", "tracker", "alliance", "help", "lead"]);
+    expect(buildCommands({ members: url }).map((c) => c.name)).toEqual(["iam", "whisper", "recorder", "farms", "tracker", "alliance", "help", "lead"]);
   });
 
   it("lets /whisper take up to 10 pictures, then help", () => {
@@ -49,12 +49,12 @@ describe("buildCommands", () => {
   it("lets /help pick a member command of the linked sheets, never /lead", () => {
     const help = buildCommands({ coachman: url, events: url }).find((c) => c.name === "help");
     const command = help?.options?.[0];
-    expect(command && "choices" in command ? command.choices?.map((c) => c.value) : undefined).toEqual(["iam", "whisper", "overlay", "rotation", "faq"]);
+    expect(command && "choices" in command ? command.choices?.map((c) => c.value) : undefined).toEqual(["iam", "whisper", "recorder", "rotation", "faq"]);
   });
 
   it("offers members only /rotation and /faq with Coachman Express, and /lead last", () => {
-    expect(buildCommands(all).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "farms", "player", "tracker", "alliance", "rotation", "faq", "help", "lead"]);
-    expect(buildCommands({ events: url }).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "help", "lead"]);
+    expect(buildCommands(all).map((c) => c.name)).toEqual(["iam", "whisper", "recorder", "farms", "player", "tracker", "alliance", "rotation", "faq", "help", "lead"]);
+    expect(buildCommands({ events: url }).map((c) => c.name)).toEqual(["iam", "whisper", "recorder", "help", "lead"]);
     const faq = buildCommands(all).find((c) => c.name === "faq");
     const topic = faq?.options?.[0];
     expect(topic && "choices" in topic ? topic.choices?.map((c) => c.value) : undefined).toEqual(["rules", "driverguide"]);
@@ -167,6 +167,6 @@ describe("wantsHelp", () => {
     expect(wantsHelp("faq", [])).toBe(true);
     expect(wantsHelp("faq", [o("topic")])).toBe(false);
     expect(wantsHelp("lead vote", [o("which")])).toBe(false);
-    expect(wantsHelp("overlay", [])).toBe(false);
+    expect(wantsHelp("recorder", [])).toBe(false);
   });
 });

@@ -21,7 +21,7 @@ import { questCards, type QuestDeps } from "./discord/quest-board.js";
 import { readKvkNext } from "./kvk/kvk.js";
 import { serverClock } from "./scores/days.js";
 import { RankStore } from "./storage/rank-store.js";
-import { OverlayStore } from "./storage/overlay-store.js";
+import { RecorderStore } from "./storage/recorder-store.js";
 import { UploadQueueStore } from "./storage/upload-queue-store.js";
 import { download, toJpeg } from "./uploads/jpeg.js";
 import { takenAt } from "./uploads/taken.js";
@@ -177,9 +177,9 @@ const client = await connect({
     ? { shares: { callSheet, channelId: config.announceChannelId, origin: webOrigin(config.sheets.members)!, log } }
     : {}),
   ranks: { sheet, store: rankStore, now: () => new Date(), log },
-  overlayPosts: {
+  recorderPosts: {
     sheet,
-    store: new OverlayStore(db),
+    store: new RecorderStore(db),
     ranks: rankStore,
     discordOf: (member: string) => links.holderOf(member, ""),
     channelId: config.uploadChannelId,

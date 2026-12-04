@@ -74,7 +74,7 @@ export async function showRanks(d: RankDeps): Promise<number> {
     const batch = waits.slice(i, i + UPLOAD_RANKS_MAX);
     for (const u of await d.sheet.uploadRanks(batch.map((w) => w.uploadId))) byId.set(u.uploadId, u);
   }
-  // one post can carry several uploads (Carlos groups the overlay's): it gets one reaction, the best rank of them,
+  // one post can carry several uploads (Carlos groups LAP Recorder's): it gets one reaction, the best rank of them,
   // once none of them is still waiting
   const byPost = new Map<string, RankWait[]>();
   for (const w of waits) byPost.set(w.messageId, [...(byPost.get(w.messageId) ?? []), w]);

@@ -93,6 +93,6 @@ describe("ownLoginCode (/login)", () => {
     const text = ownLoginCodeText({ kind: "code", member: "Alpha", code: CODE, site: "https://web.example" });
     expect(text).toContain(["```", "ABCD-EFGH-JKLM-NPQR", "```"].join(String.fromCharCode(10)));
     expect(text).toContain("Open https://web.example,");
-    expect(text).toContain("overlay key stays");
+    expect(text).toContain("recorder key stays");
   });
 });

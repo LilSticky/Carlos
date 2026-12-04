@@ -12,7 +12,7 @@ with everything else.
   not enough: Carlos still checks the rank, and only R4 and R5 on the sheet's member list may use it. Discord
   roles decide only who sees the command.
 - **Member commands answer in the channel for everyone** when they only show alliance texts, cards or the farm
-  list. Only `/iam`, `/whisper`, `/overlay`, `/login`, `/me`, `/player`, `/duel` and `/lead` answer privately. Errors and refusals are always private: a
+  list. Only `/iam`, `/whisper`, `/recorder`, `/login`, `/me`, `/player`, `/duel` and `/lead` answer privately. Errors and refusals are always private: a
   failed public command leaves nothing in the channel. `/player` shows only the asker's own card (the name linked
   with `/iam`); other players' cards are for R4/R5 with `/lead player`. *Change squads* opens a private editor, only
   for the player (linked with `/iam`) and R4/R5.
@@ -36,8 +36,8 @@ with everything else.
 |---|---|---|
 | `/iam name` | Links your Discord account to your name on the member list (once) | upload `members` |
 | `/whisper picture …` | Sends screenshots privately to the Upload Inbox | upload `picture` |
-| `/overlay [off]` | Your personal connect code for the overlay app (a button over the game that sends a screenshot), or turns it off | Members `overlayKey`, `overlayRevoke` |
-| `/login` | Your personal login code for the alliance website, only to you (for the name linked with `/iam`): type it in on the website's start page. A new code turns the old one off and signs out the devices that used it; the overlay key stays. Only with the web-app's members door | web-app members `loginCode` (name = your /iam name, `by` = the same, for the audit) |
+| `/recorder [off]` | Your personal connect code for LAP Recorder (a button over the game that sends a screenshot), or turns it off | Members `recorderKey`, `recorderRevoke` |
+| `/login` | Your personal login code for the alliance website, only to you (for the name linked with `/iam`): type it in on the website's start page. A new code turns the old one off and signs out the devices that used it; the recorder key stays. Only with the web-app's members door | web-app members `loginCode` (name = your /iam name, `by` = the same, for the audit) |
 | `/farms` | Untagged players with lots of resources, a menu each for most grain, timber and herb; picking one reserves it for 15 minutes, Hit puts it on cooldown, Gone? Retrace finds where it went | Members `farms`, `reserve`, `hit`, `retrace` |
 | `/me` | Your own card: this week's AD scores, donations, when you drive or guard | Coachman `search` for your linked name |
 | `/player` | Your own combat card, only to you (the name linked with `/iam`): the overview, with buttons for Squads, Event Lineups, Gear, Skills (one squad at a time: which skill to level next, from the heroes' Skill tabs), Tech and Raven. Under Squads, *Change squads*: one squad at a time, set its number (Squad ? until known; the squad there swaps) or swap a hero, saved in the sheet | Statistics `card`; Members `squadFix` |
@@ -48,7 +48,7 @@ with everything else.
 | `/faq topic` | A reference text to read, only to the asker: the driver guide or the house rules | Coachman `guide`, `rules` |
 | `/help [command]` | These commands in plain words; officers also see the `/lead` part. With a command: how it works, with examples (the same as that command's `help: True`) | none |
 
-Screenshots in the upload channel stay as they are; they need no command. Rankings come from the overlay app,
+Screenshots in the upload channel stay as they are; they need no command. Rankings come from LAP Recorder,
 not from Discord.
 
 ## Leadership: `/lead`
@@ -61,7 +61,7 @@ here, not with the member commands.
 | `/lead text what` | An alliance message only to the officer, in a code block to copy into the game. `what`: schedule, today, rules, driverguide, events, ad today, ad tomorrow, elixir, kvk | Coachman `schedule`, `daily`, `rules`, `guide`; Events `week`, `ad` (offset 0 or 1), `elixir`; KvK `roster` |
 | `/lead post what` | Posts the same messages in the announcement channel (`ANNOUNCE_CHANNEL_ID`) with @here. Posting the schedule locks it in. | as above |
 | `/lead link user name` | Sets which member a Discord account is | upload `members` |
-| `/lead key name` | A new login code for a member, only to the officer, inside the in-game mail to send them: signs them in on the website (for members without Discord; the others use `/login`) and replaces the code they had, not their overlay key. Only with the web-app's members door | web-app members `loginCode` (`by` = the officer, for the audit) |
+| `/lead key name` | A new login code for a member, only to the officer, inside the in-game mail to send them: signs them in on the website (for members without Discord; the others use `/login`) and replaces the code they had, not their recorder key. Only with the web-app's members door | web-app members `loginCode` (`by` = the officer, for the audit) |
 | `/lead driver` | The driver reminder to send on | Coachman `driver` |
 | `/lead notice` | The nominee notice | Coachman `notice` |
 | `/lead vote which` | The vote list: `nominees` or `guards` | Statistics `votes`, `guards` |

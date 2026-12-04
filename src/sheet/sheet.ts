@@ -20,24 +20,24 @@ export interface Sheet {
   /** What these uploads earned once read (up to UPLOAD_RANKS_MAX IDs per call). */
   uploadRanks(uploadIds: readonly string[]): Promise<UploadRank[]>;
   /**
-   * The overlay app's uploads and the web page's shared uploads that arrived since then (two days back at most),
+   * LAP Recorder's uploads and the web page's shared uploads that arrived since then (two days back at most),
    * oldest first.
    */
-  overlayUploads(since: Date): Promise<OverlayUpload[]>;
-  /** Picture `index` of an upload overlayUploads listed (JPEG). */
-  overlayPicture(uploadId: string, index: number): Promise<Uint8Array>;
+  recorderUploads(since: Date): Promise<RecorderUpload[]>;
+  /** Picture `index` of an upload recorderUploads listed (JPEG). */
+  recorderPicture(uploadId: string, index: number): Promise<Uint8Array>;
 }
 
 /**
- * An upload a member sent straight to the web-app, not through Discord: with the overlay app, or shared from the
+ * An upload a member sent straight to the web-app, not through Discord: with LAP Recorder, or shared from the
  * web-app's upload page (a whispered one is never listed).
  */
-export interface OverlayUpload {
+export interface RecorderUpload {
   readonly uploadId: string;
   readonly member: string;
   readonly at: Date;
   readonly count: number;
-  readonly via: "overlay" | "web";
+  readonly via: "recorder" | "web";
 }
 
 /** The most upload IDs one uploadRanks call takes (the sheet's limit). */
@@ -107,13 +107,13 @@ const uploadRankList = z.array(
   }),
 );
 
-const overlayUploadList = z.array(
+const recorderUploadList = z.array(
   z.object({
-    uploadId: z.string().regex(/^(ovl-[A-Za-z0-9-]{4,36}|web-[a-f0-9]{32})$/),
+    uploadId: z.string().regex(/^(lap-[A-Za-z0-9-]{4,36}|web-[a-f0-9]{32})$/),
     member: z.string().min(1),
     at: z.iso.datetime(),
     count: z.number().int().min(1).max(10),
-    via: z.enum(["overlay", "web"]).default("overlay"),
+    via: z.enum(["recorder", "web"]).default("recorder"),
   }),
 );
 
@@ -222,12 +222,12 @@ export function createSheet(options: SheetOptions): Sheet {
       if (!uploadIds.length) return [];
       return readable(uploadRankList, (await call("uploadRanks", { uploadIds: [...uploadIds] }))["uploads"]);
     },
-    async overlayUploads(since) {
-      const list = readable(overlayUploadList, (await call("overlayUploads", { since: since.toISOString() }))["uploads"]);
+    async recorderUploads(since) {
+      const list = readable(recorderUploadList, (await call("recorderUploads", { since: since.toISOString() }))["uploads"]);
       return list.map((u) => ({ ...u, at: new Date(u.at) }));
     },
-    async overlayPicture(uploadId, index) {
-      const b64 = (await call("overlayPicture", { uploadId, index }))["b64"];
+    async recorderPicture(uploadId, index) {
+      const b64 = (await call("recorderPicture", { uploadId, index }))["b64"];
       if (typeof b64 !== "string" || !b64) throw new SheetError("The alliance sheet sent an answer Carlos cannot read.", true);
       return new Uint8Array(Buffer.from(b64, "base64"));
     },

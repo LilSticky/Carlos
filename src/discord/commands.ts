@@ -52,10 +52,10 @@ export const whisperCommand = (() => {
   return withHelp(c);
 })();
 
-export const overlayCommand = withHelp(
+export const recorderCommand = withHelp(
   new SlashCommandBuilder()
-    .setName("overlay")
-    .setDescription("Your personal key for the overlay app: a button over the game that sends screenshots")
+    .setName("recorder")
+    .setDescription("Your personal key for LAP Recorder: a button over the game that sends screenshots")
     .setDMPermission(false)
     .addBooleanOption((o) => o.setName("off").setDescription("Turn your current key off instead of making a new one")),
 );
@@ -285,7 +285,7 @@ function helpCommand(sheets: Sheets): CommandBuilder {
 
 /** The commands for this alliance: the sheet commands only for the sheets Carlos has a link to. */
 export function buildCommands(sheets: Sheets): RESTPostAPIChatInputApplicationCommandsJSONBody[] {
-  const list: CommandBuilder[] = [iamCommand, whisperCommand, overlayCommand];
+  const list: CommandBuilder[] = [iamCommand, whisperCommand, recorderCommand];
   if (websiteOf(sheets.members)) list.push(loginCommand);
   if (sheets.members) list.push(farmsCommand);
   if (sheets.stats) list.push(playerCommand);

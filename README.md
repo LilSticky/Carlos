@@ -29,7 +29,7 @@ The full command plan, with who sees what, is in `COMMANDS.md`.
 - **/whisper `picture` … `picture10`**: the same upload, but private. It works in any channel, and only the
   sender sees the pictures and Carlos's answer. The officers find the upload in the Upload Inbox as usual.
 - **Rankings** (AD scores, KvK, Hunt Battle, Cheese Trap and others) no longer go through Discord: R4 and R5
-  send them with the overlay app's page macro, straight to Alliance Members. Carlos reads no videos.
+  send them with LAP Recorder's page macro, straight to Alliance Members. Carlos reads no videos.
 - **/player `name`**: a player's combat card from Alliance Statistics, for members and players seen in
   reports. No AD scores, donations or other member numbers.
 - **/farms**: players without an alliance tag with lots of resources, from scout reports, in three lists and menus:
