@@ -29,10 +29,11 @@ const uploadRankList = z.array(z.object({
     rank: z.object({ tier: z.enum(["N", "R", "SR", "SSR", "UR"]), stars: z.number().int().min(1).max(6) }).nullable(),
 }));
 const overlayUploadList = z.array(z.object({
-    uploadId: z.string().regex(/^ovl-[A-Za-z0-9-]{4,36}$/),
+    uploadId: z.string().regex(/^(ovl-[A-Za-z0-9-]{4,36}|web-[a-f0-9]{32})$/),
     member: z.string().min(1),
     at: z.iso.datetime(),
     count: z.number().int().min(1).max(10),
+    via: z.enum(["overlay", "web"]).default("overlay"),
 }));
 function readable(schema, value) {
     const parsed = schema.safeParse(value);

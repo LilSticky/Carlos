@@ -140,7 +140,9 @@ export function guidePosts(ctx) {
                     "- Many uploads at once? Carlos keeps yours and sends them by themselves when it is their turn: the post " +
                     "shows an hourglass until then, and you need not post it again.\n" +
                     "- Something went wrong? Press **Retry** under Carlos's answer.\n" +
-                    "- Private? Use **/whisper** instead.\n\n" +
+                    "- Private? Use **/whisper** instead.\n" +
+                    "- No Discord at hand? Upload them on the alliance website (**My uploads**); Carlos posts them here for " +
+                    "you, unless you tick **Whisper**.\n\n" +
                     "Which screens, with an example of each:",
             },
             ...SCREENSHOT_GROUPS.flatMap((g) => [

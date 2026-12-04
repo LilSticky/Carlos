@@ -9,11 +9,14 @@ export const OVERLAY_POST_PICTURES = 10;
 export const OVERLAY_QUIET_MS = 90_000;
 /** Posted IDs are kept this long; the sheet lists overlay uploads of the last two days only. */
 const KEEP_MS = 4 * 86_400_000;
-/** The line above the pictures: who sent how many with the overlay. A linked member is named, never pinged. */
-export function overlayPostText(member, pictures, discordId) {
+/**
+ * The line above the pictures: who sent how many, with the overlay or on the website. A linked member is named, never
+ * pinged.
+ */
+export function overlayPostText(member, pictures, discordId, via = "overlay") {
     const who = discordId ? `<@${discordId}>` : `**${member}**`;
     const what = pictures === 1 ? "a screenshot" : `${pictures} screenshots`;
-    return `📷 ${who} sent ${what} with the overlay.`;
+    return `📷 ${who} sent ${what} ${via === "web" ? "on the website" : "with the overlay"}.`;
 }
 /** The pictures of a group of uploads. */
 const pictures = (group) => group.reduce((n, u) => n + u.count, 0);
@@ -24,8 +27,12 @@ const pictures = (group) => group.reduce((n, u) => n + u.count, 0);
  */
 export function overlayGroups(uploads, now) {
     const byMember = new Map();
-    for (const u of uploads)
-        byMember.set(u.member, [...(byMember.get(u.member) ?? []), u]);
+    // per member and way: a post says how its pictures were sent
+    for (const u of uploads) {
+        const key = `${u.via}
+${u.member}`;
+        byMember.set(key, [...(byMember.get(key) ?? []), u]);
+    }
     const ready = [];
     for (const list of byMember.values()) {
         const groups = [];
@@ -58,8 +65,8 @@ export async function postOverlayUploads(d) {
         for (const u of group)
             for (let i = 0; i < u.count; i++)
                 jpegs.push(await d.sheet.overlayPicture(u.uploadId, i));
-        const member = group[0].member;
-        const at = await d.post(overlayPostText(member, jpegs.length, d.discordOf(member)), jpegs);
+        const { member, via } = group[0];
+        const at = await d.post(overlayPostText(member, jpegs.length, d.discordOf(member), via), jpegs);
         for (const u of group) {
             d.store.add(u.uploadId, at.messageId, d.now());
             d.ranks?.add({ uploadId: u.uploadId, channelId: at.channelId, messageId: at.messageId, sentAt: d.now() });
