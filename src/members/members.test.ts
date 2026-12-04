@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMember, findTypedMember, MemberList, suggestMembers } from "./members.js";
+import { findMember, findTypedMember, guessMembers, MemberList, suggestMembers } from "./members.js";
 
 const names = ["Ánna Bell", "Bob", "Kibo", "Zed"];
 
@@ -56,5 +56,27 @@ describe("findTypedMember", () => {
     expect(findTypedMember(list, "Muffinma")).toBeUndefined();
     expect(findTypedMember(list, "Bo")).toBeUndefined();
     expect(findTypedMember(list, "Grave")).toBeUndefined();
+  });
+});
+
+describe("guessMembers", () => {
+  const list = ["Muffinman", "Muffin", "Sam Rock", "Bo", "Kibo"];
+
+  it("puts the member whose name equals a Discord name first, then names that hold it or are held", () => {
+    expect(guessMembers(list, ["muffin_man", "Muffi"])).toEqual(["Muffinman", "Muffin"]);
+    expect(guessMembers(list, ["SamRock.LAP"])).toEqual(["Sam Rock"]);
+  });
+
+  it("looks at nickname, display name and username alike and skips empty ones", () => {
+    expect(guessMembers(list, [null, undefined, "xx", "kibo"])).toEqual(["Kibo"]);
+  });
+
+  it("guesses nothing from short or unrelated names", () => {
+    expect(guessMembers(list, ["bo", "zz"])).toEqual([]);
+    expect(guessMembers(list, ["Charlie"])).toEqual([]);
+  });
+
+  it("offers at most `limit` names", () => {
+    expect(guessMembers(list, ["muffinman"], 1)).toEqual(["Muffinman"]);
   });
 });

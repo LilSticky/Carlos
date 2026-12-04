@@ -34,10 +34,11 @@ export const MEMBER_HELP: readonly HelpEntry[] = [
     details:
       "Links your Discord account to your name on the alliance member list. Do it once: after that your screenshots go " +
       "under your name, **/login** gives you your website code, **/recorder** can make your key and **/farms** knows " +
-      "who hit a farm. Pick your name from the suggestions while you type. Only you see the answer. Not on the list? Ask an officer to add you first.",
+      "who hit a farm. Pick your name from the suggestions while you type, or send **/iam** alone and Carlos guesses it from your Discord name. Only you see the answer. Not on the list? Ask an officer to add you first.",
     examples: [
       ["/iam name: Sam", "You are Sam from now on."],
       ["/iam name: sa", "Type part of your name and pick it from the list Discord shows."],
+      ["/iam", "Carlos guesses your name from your Discord name: press it if it is you."],
     ],
   },
   {

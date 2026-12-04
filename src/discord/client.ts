@@ -26,7 +26,7 @@ import type { Config } from "../config.js";
 import { runExport, TEXTS, toMessages, type CallSheet, type TextKey } from "../exports/exports.js";
 import { farmCard, farmOptions, farmsText, readFarmList, readHit, readRetrace, RESOURCES, type Farm, type FarmList } from "../farms/farms.js";
 import { assignName, claimName, type IamDeps } from "../members/iam.js";
-import { suggestMembers, type MemberList } from "../members/members.js";
+import { guessMembers, suggestMembers, type MemberList } from "../members/members.js";
 import { SheetError } from "../sheet/sheet.js";
 import type { UploadDeps } from "../uploads/upload.js";
 import { pickPictures, sendUpload } from "../uploads/upload.js";
@@ -62,6 +62,9 @@ import { startShareBoard, type ShareDeps } from "./share-board.js";
 import { startRankWatch, type RankWatchDeps } from "./rank-watch.js";
 import { startRecorderWatch, type RecorderWatchDeps } from "./recorder-watch.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
+
+/** The buttons under /iam without a name: one per guessed member, the name after the prefix. */
+const IAM_GUESS = "iam-guess:";
 
 /** Littlegrayfoxy's /fuckoff: while Carlos sulks, Littlegrayfoxy's commands get a snub instead of an answer. */
 const sulk = new Sulk();
@@ -167,6 +170,8 @@ export async function connect(w: Wiring): Promise<Client> {
       void siegeResultButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege result form failed: ${String(e)}`));
     } else if (interaction.isModalSubmit() && interaction.customId.startsWith(SIEGE_FORM) && w.siege) {
       void siegeResultForm(interaction, w.siege).catch((e: unknown) => w.log(`Siege result failed: ${String(e)}`));
+    } else if (interaction.isButton() && interaction.customId.startsWith(IAM_GUESS)) {
+      void iamGuessButton(interaction, w).catch((e: unknown) => w.log(`/iam guess failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(RETRY_UPLOAD)) {
       void retryUpload(interaction, queue).catch((e: unknown) => w.log(`Upload retry failed: ${String(e)}`));
     } else if (interaction.isChatInputCommand() && (interaction.commandName === FUCKOFF || sulking(interaction, w))) {
@@ -206,9 +211,71 @@ async function autocomplete(interaction: AutocompleteInteraction, w: Wiring): Pr
   }
   const cached = w.memberList.peek();
   void w.memberList.names().catch(() => undefined);
-  await interaction
-    .respond(suggestMembers(cached, typed).map((n) => ({ name: n, value: n })))
-    .catch(() => undefined);
+  let names = suggestMembers(cached, typed);
+  if (interaction.commandName === "iam" && !typed.trim()) {
+    // nothing typed yet: the names that look like the asker's Discord name first
+    const guesses = guessMembers(cached, discordNames(interaction));
+    names = [...guesses, ...cached.filter((n) => !guesses.includes(n))].slice(0, 25);
+  }
+  await interaction.respond(names.map((n) => ({ name: n, value: n }))).catch(() => undefined);
+}
+
+/** The asker's server nickname, display name and username, for guessing their member name. */
+function discordNames(interaction: AutocompleteInteraction | ChatInputCommandInteraction): (string | null | undefined)[] {
+  const m = interaction.member;
+  const nick = m && "nickname" in m ? m.nickname : m?.nick;
+  return [nick, interaction.user.globalName, interaction.user.username];
+}
+
+/**
+ * /iam without a name: Carlos guesses the member from the asker's Discord names and offers a button for each guess
+ * (names linked to another account left out). No guess: the /iam help, with a word on why.
+ */
+async function iamGuess(interaction: ChatInputCommandInteraction, w: Wiring): Promise<void> {
+  const own = interaction.user.id;
+  const linked = w.iam.links.memberOf(own);
+  if (linked) {
+    await interaction.editReply(`${iamText({ kind: "unchanged", member: linked }, w.config.uploadChannelId)} Someone else? Pick the name with **/iam name:**.`);
+    return;
+  }
+  let names: string[];
+  try {
+    names = await w.iam.names();
+  } catch (e) {
+    await interaction.editReply(e instanceof SheetError ? e.message : "Something went wrong. Please try again.");
+    return;
+  }
+  const guesses = guessMembers(
+    names.filter((n) => !w.iam.links.holderOf(n, own) && (IAM_GUESS + n).length <= 100),
+    discordNames(interaction),
+  );
+  if (!guesses.length) {
+    const entry = findHelp("iam");
+    await interaction.editReply({
+      content: "Carlos could not find your Discord name on the member list. Type your name after **/iam name:** and pick it from the suggestions.",
+      embeds: entry ? [helpDetails(entry)] : [],
+      allowedMentions: NO_PINGS,
+    });
+    return;
+  }
+  const question = guesses.length === 1 ? `Are you **${guesses[0]}**?` : "Which of these is you?";
+  await interaction.editReply({
+    content: `${question} Press your name. Not there? Type it after **/iam name:** and pick it from the suggestions.`,
+    components: [
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        guesses.map((n) => new ButtonBuilder().setCustomId(IAM_GUESS + n).setLabel(n.slice(0, 80)).setStyle(ButtonStyle.Primary)),
+      ),
+    ],
+    allowedMentions: NO_PINGS,
+  });
+}
+
+/** A button under /iam without a name: links the asker to that member, as /iam name: would. */
+async function iamGuessButton(interaction: ButtonInteraction, w: Wiring): Promise<void> {
+  await interaction.deferUpdate();
+  const outcome = await claimName(interaction.user.id, interaction.customId.slice(IAM_GUESS.length), w.iam);
+  if (outcome.kind === "linked") w.log(`${interaction.user.id} is ${outcome.member} (/iam guess).`);
+  await interaction.editReply({ content: iamText(outcome, w.config.uploadChannelId), components: [], embeds: [], allowedMentions: NO_PINGS });
 }
 
 /** True while Carlos sulks and the asker is Littlegrayfoxy. */
@@ -284,7 +351,12 @@ async function command(interaction: ChatInputCommandInteraction, w: Wiring): Pro
   // member commands that only show alliance texts or cards answer in the channel for everyone
   await interaction.deferReply(PRIVATE_COMMANDS.has(name) ? { flags: MessageFlags.Ephemeral } : {});
   if (name === "iam") {
-    const outcome = await claimName(interaction.user.id, interaction.options.getString("name", true), w.iam);
+    const typed = interaction.options.getString("name");
+    if (!typed?.trim()) {
+      await iamGuess(interaction, w);
+      return;
+    }
+    const outcome = await claimName(interaction.user.id, typed, w.iam);
     if (outcome.kind === "linked") w.log(`${interaction.user.id} is ${outcome.member} (/iam).`);
     await interaction.editReply(iamText(outcome, w.config.uploadChannelId));
   } else if (name === "whisper") {
