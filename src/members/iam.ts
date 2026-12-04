@@ -1,5 +1,5 @@
 import { SheetError } from "../sheet/sheet.js";
-import { findMember } from "./members.js";
+import { findTypedMember } from "./members.js";
 
 export interface LinkPort {
   memberOf(discordId: string): string | undefined;
@@ -67,7 +67,7 @@ async function lookUp(typed: string, deps: IamDeps): Promise<string | IamOutcome
   } catch (e) {
     return { kind: "failed", error: e instanceof SheetError ? e.message : "Something went wrong. Please try again." };
   }
-  return findMember(names, typed) ?? { kind: "unknown", typed: typed.trim() };
+  return findTypedMember(names, typed) ?? { kind: "unknown", typed: typed.trim() };
 }
 
 async function mirrorLink(discordId: string, member: string, deps: IamDeps): Promise<void> {

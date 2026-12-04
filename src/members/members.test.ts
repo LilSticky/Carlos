@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMember, MemberList, suggestMembers } from "./members.js";
+import { findMember, findTypedMember, MemberList, suggestMembers } from "./members.js";
 
 const names = ["Ánna Bell", "Bob", "Kibo", "Zed"];
 
@@ -40,5 +40,21 @@ describe("MemberList", () => {
     await list.fresh();
     expect(calls).toBe(3);
     expect(list.peek()).toEqual(["A"]);
+  });
+});
+
+describe("findTypedMember", () => {
+  const list = ["Muffinman", "Muffinmania", "Bob", "Gravelord"];
+
+  it("takes a name with its last letters left off when only one member fits", () => {
+    expect(findTypedMember(list, "gravelo")).toBe("Gravelord");
+    expect(findTypedMember(list, "Muffinmani")).toBe("Muffinmania");
+  });
+
+  it("prefers the exact name, and refuses two fits, short texts and more than 3 missing letters", () => {
+    expect(findTypedMember(list, "muffinman")).toBe("Muffinman");
+    expect(findTypedMember(list, "Muffinma")).toBeUndefined();
+    expect(findTypedMember(list, "Bo")).toBeUndefined();
+    expect(findTypedMember(list, "Grave")).toBeUndefined();
   });
 });
