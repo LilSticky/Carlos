@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import sharp, {} from "sharp";
 /**
  * When a screenshot was taken, as the member's device showed time ("2026-12-02 19:46:22"): from the picture's
  * own metadata (EXIF, XMP or PNG text), else from its file name (Android names screenshots
