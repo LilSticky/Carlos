@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { ChannelType } from "discord.js";
 import { readScores, scoreEmbeds, stampEmbeds } from "../scores/scores.js";
+import { watchLog } from "./watch-log.js";
 const KEY = "scores";
 const TITLE = "Intel Scoreboard";
 const TICK_MS = 15 * 60_000;
@@ -20,7 +21,7 @@ async function findThread(client, id) {
  * Returns a stop function.
  */
 export function startScoresBoard(client, d) {
-    let lastError = "";
+    const errors = watchLog(d.log, "Scoreboard post");
     let busy = false;
     const tick = async () => {
         if (busy)
@@ -30,7 +31,7 @@ export function startScoresBoard(client, d) {
             const data = readScores(await d.callSheet("members", "scores", {}));
             if (!data)
                 throw new Error("the sheet sent an answer Carlos cannot read");
-            lastError = "";
+            errors.ok();
             const embeds = scoreEmbeds(data, d.uploadChannelId);
             const hash = createHash("sha256").update(JSON.stringify(embeds)).digest("hex");
             const saved = d.store.get(KEY);
@@ -57,10 +58,7 @@ export function startScoresBoard(client, d) {
         }
         catch (e) {
             // the same problem is logged once, not every quarter hour
-            const text = e instanceof Error ? e.message : String(e);
-            if (text !== lastError)
-                d.log(`Scoreboard post: ${text}`);
-            lastError = text;
+            errors.failed(e);
         }
         finally {
             busy = false;

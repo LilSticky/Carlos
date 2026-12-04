@@ -5,14 +5,21 @@ export const UPLOAD_RANKS_MAX = 50;
 export class SheetError extends Error {
     setup;
     retryAfter;
+    unreachable;
     constructor(message, 
     /** True when the fault is Carlos's setup (secret, link), so an officer must act. */
     setup = false, 
     /** Seconds until the sheet takes this again (a limit per hour that lifts by itself), when it said so. */
-    retryAfter) {
+    retryAfter, 
+    /**
+     * True when the answer never came from the sheet or the web-app: no answer at all, or an error page of the host
+     * in between, as while the web-app restarts. Watchers try again next round and say so only when it lasts.
+     */
+    unreachable = false) {
         super(message);
         this.setup = setup;
         this.retryAfter = retryAfter;
+        this.unreachable = unreachable;
         this.name = "SheetError";
     }
 }
@@ -44,6 +51,11 @@ function readable(schema, value) {
 /** The web-app's door for an area (https://<host>/door/<area>), which took over from the sheets' /exec links. */
 const DOOR = /^https:\/\/[^/]+\/door\/[a-z]+$/i;
 /**
+ * The door itself always answers HTTP 200, so these come from Cloudflare or the host in front of it: 405 is what
+ * the host answers a POST with while the web-app restarts (every deployment), 5xx while it is down or slow.
+ */
+const HOST_IN_BETWEEN = new Set([405, 502, 503, 504, 520, 521, 522, 523, 524, 530]);
+/**
  * One call to a sheet's web app: { secret, action, ...extra } as JSON. Returns the answer when ok, else throws a
  * SheetError with the sheet's own text (or a setup problem). Bot.js in the sheets takes { action, args } and
  * answers { ok, result }.
@@ -63,7 +75,10 @@ export async function callWebApp(options, action, extra = {}) {
         });
     }
     catch {
-        throw new SheetError("The alliance sheet did not answer. Please try again in a few minutes.");
+        throw new SheetError("The alliance sheet did not answer. Please try again in a few minutes.", false, undefined, true);
+    }
+    if (!res.ok && DOOR.test(options.url) && HOST_IN_BETWEEN.has(res.status)) {
+        throw new SheetError(`The alliance web-app cannot be reached right now (HTTP ${res.status}); it may be restarting. Please try again in a minute.`, false, undefined, true);
     }
     if (!res.ok)
         throw new SheetError(`The alliance sheet answered with an error (HTTP ${res.status}). Please try again later.`);

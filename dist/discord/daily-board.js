@@ -1,5 +1,6 @@
 import { dailyDue, dailyMessage, readDaily } from "../coachman/daily.js";
 import { announce } from "./announce.js";
+import { watchLog } from "./watch-log.js";
 const TICK_MS = 60_000;
 const ASK_MS = 15 * 60_000;
 /**
@@ -10,22 +11,19 @@ const ASK_MS = 15 * 60_000;
 export function startDailyBoard(client, d) {
     let next;
     let askedAt = 0;
-    let lastError = "";
+    const errors = watchLog(d.log, "Daily post");
     let busy = false;
     const ask = async () => {
         try {
             const read = readDaily(await d.callSheet("coachman", "daily", {}));
             if (!read)
                 throw new Error("the sheet sent an answer Carlos cannot read");
-            lastError = "";
+            errors.ok();
             return read;
         }
         catch (e) {
             // the same problem (no coachman yet, week over) is logged once, not every quarter hour
-            const message = e instanceof Error ? e.message : String(e);
-            if (message !== lastError)
-                d.log(`Daily post: ${message}`);
-            lastError = message;
+            errors.failed(e);
             return undefined;
         }
     };

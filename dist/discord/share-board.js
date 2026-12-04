@@ -1,5 +1,6 @@
 import { readNewShares, shareEmbed } from "../shares/shares.js";
 import { announce } from "./announce.js";
+import { watchLog } from "./watch-log.js";
 const TICK_MS = 5 * 60_000;
 /**
  * Posts each squad a member shared for advice (web-app Squad advice) in the announcement channel, without @here.
@@ -7,7 +8,7 @@ const TICK_MS = 5 * 60_000;
  * Returns a stop function.
  */
 export function startShareBoard(client, d) {
-    let lastError = "";
+    const errors = watchLog(d.log, "Shared squads");
     let busy = false;
     const tick = async () => {
         if (busy)
@@ -17,7 +18,7 @@ export function startShareBoard(client, d) {
             const shares = readNewShares(await d.callSheet("members", "newShares", {}));
             if (!shares)
                 throw new Error("the web-app sent an answer Carlos cannot read");
-            lastError = "";
+            errors.ok();
             for (const s of shares) {
                 try {
                     await announce(client, d.channelId, { embeds: [shareEmbed(s, d.origin)] }, false);
@@ -30,10 +31,7 @@ export function startShareBoard(client, d) {
             }
         }
         catch (e) {
-            const text = e instanceof Error ? e.message : String(e);
-            if (text !== lastError)
-                d.log(`Shared squads: ${text}`);
-            lastError = text;
+            errors.failed(e);
         }
         finally {
             busy = false;

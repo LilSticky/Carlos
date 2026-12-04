@@ -1,5 +1,6 @@
 import { AttachmentBuilder } from "discord.js";
 import { postOverlayUploads } from "../overlay/overlay-posts.js";
+import { watchLog } from "./watch-log.js";
 const TICK_MS = 2 * 60_000;
 /**
  * Screenshots sent with the overlay app go straight to the sheet, so the upload channel never sees them. Every two
@@ -9,7 +10,7 @@ const TICK_MS = 2 * 60_000;
  */
 export function startOverlayWatch(client, d) {
     let busy = false;
-    let lastError = "";
+    const errors = watchLog(d.log, "Overlay uploads not posted");
     const post = async (text, pictures) => {
         const channel = await client.channels.fetch(d.channelId);
         if (!channel?.isSendable())
@@ -26,13 +27,10 @@ export function startOverlayWatch(client, d) {
             const n = await postOverlayUploads({ ...d, post });
             if (n)
                 d.log(`Posted ${n} overlay upload${n === 1 ? "" : "s"} in the upload channel.`);
-            lastError = "";
+            errors.ok();
         }
         catch (e) {
-            const text = String(e);
-            if (text !== lastError)
-                d.log(`Overlay uploads not posted: ${text}`);
-            lastError = text;
+            errors.failed(e);
         }
         finally {
             busy = false;

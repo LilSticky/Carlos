@@ -1,4 +1,5 @@
 import { rankReactions, showRanks } from "../uploads/rank.js";
+import { watchLog } from "./watch-log.js";
 const TICK_MS = 5 * 60_000;
 /**
  * Once the sheet has read an upload from the upload channel, reacts on its post with the rank of the intel it
@@ -8,7 +9,7 @@ const TICK_MS = 5 * 60_000;
  */
 export function startRankWatch(client, d) {
     let busy = false;
-    let lastError = "";
+    const errors = watchLog(d.log, "Upload ranks not shown");
     const react = async (w, rank) => {
         const channel = await client.channels.fetch(w.channelId).catch(() => null);
         if (!channel?.isTextBased())
@@ -30,13 +31,10 @@ export function startRankWatch(client, d) {
         busy = true;
         try {
             await showRanks({ sheet: d.sheet, store: d.store, react, now: d.now });
-            lastError = "";
+            errors.ok();
         }
         catch (e) {
-            const text = String(e);
-            if (text !== lastError)
-                d.log(`Upload ranks not shown: ${text}`);
-            lastError = text;
+            errors.failed(e);
         }
         finally {
             busy = false;

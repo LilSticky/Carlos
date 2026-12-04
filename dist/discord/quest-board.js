@@ -1,6 +1,7 @@
 import { dueQuests, questEmbed } from "../scores/quest-post.js";
 import { readScores } from "../scores/scores.js";
 import { announce } from "./announce.js";
+import { watchLog } from "./watch-log.js";
 const TICK_MS = 15 * 60_000;
 /** The cards due now; `anyHour` for the KvK vote card, which may go out before the post hour. */
 export async function questCards(d, now, anyHour) {
@@ -20,7 +21,7 @@ export async function questCards(d, now, anyHour) {
  * card is still to come, it waits: the card goes out with the vote. Returns a stop function.
  */
 export function startQuestBoard(client, d) {
-    let lastError = "";
+    const errors = watchLog(d.log, "Quest post");
     let busy = false;
     const tick = async () => {
         if (busy)
@@ -29,7 +30,7 @@ export function startQuestBoard(client, d) {
         try {
             const now = d.now();
             const cards = await questCards(d, now, false);
-            lastError = "";
+            errors.ok();
             if (!cards.embeds.length || (d.kvkInviteLater && (await d.kvkInviteLater(now))))
                 return;
             const msg = await announce(client, d.channelId, { embeds: cards.embeds }, false);
@@ -38,10 +39,7 @@ export function startQuestBoard(client, d) {
         }
         catch (e) {
             // the same problem is logged once, not every quarter hour
-            const text = e instanceof Error ? e.message : String(e);
-            if (text !== lastError)
-                d.log(`Quest post: ${text}`);
-            lastError = text;
+            errors.failed(e);
         }
         finally {
             busy = false;
