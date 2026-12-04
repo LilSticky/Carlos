@@ -173,7 +173,6 @@ function leadCommand(sheets) {
 }
 /** What a command or "lead sub" needs; without it Carlos shows the help. */
 const NEEDS = {
-    iam: [["name"]],
     tracker: [["name"]],
     alliance: [["search"]],
     whisper: [WHISPER_OPTIONS],
