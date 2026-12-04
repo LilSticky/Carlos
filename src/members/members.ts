@@ -66,3 +66,29 @@ export class MemberList {
     return this.cached?.names ?? [];
   }
 }
+
+/** A name folded for comparing with a Discord name: also without dots, dashes, emoji and other signs. */
+function bare(text: string): string {
+  return fold(text).replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * The members a Discord account may be, for /iam without a name: its server nickname, display name and username
+ * against the member list. A name equal to one of them comes first, then names where one holds the other (at least 3
+ * letters), closest length first. At most `limit`; none when nothing is near enough.
+ */
+export function guessMembers(names: readonly string[], discordNames: readonly (string | null | undefined)[], limit = 5): string[] {
+  const keys = [...new Set(discordNames.map((d) => bare(d ?? "")).filter((k) => k.length >= 3))];
+  const scored: { name: string; score: number }[] = [];
+  for (const name of names) {
+    const k = bare(name);
+    if (k.length < 3) continue;
+    let best = -1;
+    for (const d of keys) {
+      if (k === d) best = Math.max(best, 1000);
+      else if (k.includes(d) || d.includes(k)) best = Math.max(best, 500 - Math.abs(k.length - d.length));
+    }
+    if (best >= 0) scored.push({ name, score: best });
+  }
+  return scored.sort((a, b) => b.score - a.score).slice(0, limit).map((s) => s.name);
+}

@@ -248,7 +248,6 @@ function leadCommand(sheets: Sheets): CommandBuilder {
 
 /** What a command or "lead sub" needs; without it Carlos shows the help. */
 const NEEDS: Readonly<Record<string, readonly (readonly string[])[]>> = {
-  iam: [["name"]],
   tracker: [["name"]],
   alliance: [["search"]],
   whisper: [WHISPER_OPTIONS],

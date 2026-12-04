@@ -149,8 +149,10 @@ describe("wantsHelp", () => {
   });
 
   it("shows the help when something the command needs is missing", () => {
-    expect(wantsHelp("iam", [])).toBe(true);
-    expect(wantsHelp("iam", [o("name")])).toBe(false);
+    expect(wantsHelp("tracker", [])).toBe(true);
+    expect(wantsHelp("tracker", [o("name")])).toBe(false);
+    // /iam alone guesses the name from the Discord name instead
+    expect(wantsHelp("iam", [])).toBe(false);
     expect(wantsHelp("player", [])).toBe(false);
     expect(wantsHelp("lead player", [])).toBe(true);
     expect(wantsHelp("lead player", [o("name")])).toBe(false);
