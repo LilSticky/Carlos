@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SheetError } from "../sheet/sheet.js";
-import { loginCodeText } from "../discord/texts.js";
-import { loginCode, websiteOf, type LoginCodeDeps } from "./login-code.js";
+import { loginCodeText, ownLoginCodeText } from "../discord/texts.js";
+import { loginCode, ownLoginCode, websiteOf, type LoginCodeDeps } from "./login-code.js";
 
 const DOOR = "https://web.example/door/members";
 const CODE = "ABCD-EFGH-JKLM-NPQR";
@@ -66,5 +66,33 @@ describe("loginCodeText", () => {
     const text = loginCodeText({ kind: "code", member: "Bravo", code: CODE, site: "https://web.example" });
     expect(text).toContain("```\nYour login code for the alliance website: ABCD-EFGH-JKLM-NPQR\nOpen https://web.example,");
     expect(text).toContain("Bravo had before no longer works");
+  });
+});
+
+describe("ownLoginCode (/login)", () => {
+  it("asks for a code for the caller's own linked member, never another name", async () => {
+    const d = deps({ callSheet: async (sheet, action, args) => (d.calls.push([sheet, action, args]), { code: CODE, member: "Alpha" }) });
+    expect(await ownLoginCode("1", d)).toEqual({ kind: "code", member: "Alpha", code: CODE, site: "https://web.example" });
+    expect(d.calls).toEqual([["members", "loginCode", { name: "Alpha", by: "Alpha" }]]);
+  });
+
+  it("asks who the caller is when they have no /iam link, without asking the web-app", async () => {
+    const d = deps();
+    expect(await ownLoginCode("9", d)).toEqual({ kind: "who" });
+    expect(d.calls).toEqual([]);
+    expect(ownLoginCodeText({ kind: "who" })).toContain("/iam");
+  });
+
+  it("says when Alliance Members is still a sheet", async () => {
+    const d = deps({ membersUrl: "https://script.google.com/macros/s/x/exec" });
+    expect((await ownLoginCode("1", d)).kind).toBe("failed");
+    expect(d.calls).toEqual([]);
+  });
+
+  it("shows the code and the website, only to the member", () => {
+    const text = ownLoginCodeText({ kind: "code", member: "Alpha", code: CODE, site: "https://web.example" });
+    expect(text).toContain(["```", "ABCD-EFGH-JKLM-NPQR", "```"].join(String.fromCharCode(10)));
+    expect(text).toContain("Open https://web.example,");
+    expect(text).toContain("overlay key stays");
   });
 });

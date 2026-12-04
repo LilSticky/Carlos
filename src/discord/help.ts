@@ -33,8 +33,8 @@ export const MEMBER_HELP: readonly HelpEntry[] = [
     summary: "Tell Carlos who you are in the game (once)",
     details:
       "Links your Discord account to your name on the alliance member list. Do it once: after that your screenshots go " +
-      "under your name, **/overlay** can make your key and **/farms** knows who hit a farm. Pick your name from the " +
-      "suggestions while you type. Only you see the answer. Not on the list? Ask an officer to add you first.",
+      "under your name, **/login** gives you your website code, **/overlay** can make your key and **/farms** knows " +
+      "who hit a farm. Pick your name from the suggestions while you type. Only you see the answer. Not on the list? Ask an officer to add you first.",
     examples: [
       ["/iam name: Sam", "You are Sam from now on."],
       ["/iam name: sa", "Type part of your name and pick it from the list Discord shows."],
@@ -64,6 +64,17 @@ export const MEMBER_HELP: readonly HelpEntry[] = [
       ["/overlay", "Makes a new key for you."],
       ["/overlay off: True", "Turns your key off, for example when you lost your phone."],
     ],
+  },
+  {
+    name: "login",
+    website: true,
+    summary: "Your login code for the alliance website",
+    details:
+      "Gives you your personal login code for the alliance website. Only you see it. Open the website, type the code " +
+      "in and choose **Sign in**; the same code works on your phone and your computer. A new code turns your old one " +
+      "off and signs out the devices that used it, so use it again when you lost your code or think someone else has " +
+      "it. Your overlay key stays as it is. Tell Carlos who you are with **/iam** first.",
+    examples: [["/login", "Shows your code, only to you."]],
   },
   {
     name: "farms",
@@ -202,7 +213,8 @@ export const LEAD_HELP: readonly HelpEntry[] = [
     summary: "Set which member a Discord account is",
     details:
       "Links a Discord account to a name on the member list, like **/iam** but for someone else. Use it when a member " +
-      "picked the wrong name or their name is already taken by another account.",
+      "picked the wrong name or their name is already taken by another account. A name moved to another account loses " +
+      "its login code; the member gets a new one with **/login**.",
     examples: [["/lead link user: @Sam name: Sam", "@Sam is Sam on the member list from now on."]],
   },
   {
@@ -211,8 +223,9 @@ export const LEAD_HELP: readonly HelpEntry[] = [
     summary: "A new login code for a member, to send by in-game mail",
     details:
       "Makes a new login code for a member and shows it only to you, inside the in-game mail to send them. With the " +
-      "code they sign in on the alliance website without Discord; it also works as their overlay key. Any code or " +
-      "overlay key they had before stops working, so use it too when a member lost theirs. Carlos never shows the " +
+      "code they sign in on the alliance website; members with Discord get their own with **/login**, so this is for " +
+      "those without. Any code they had before stops working (their overlay key stays), so use it too when a member " +
+      "lost theirs. Carlos never shows the " +
       "code again; make a new one if the mail went missing. The website's Admin, Access page lists who has a code " +
       "and takes one away.",
     examples: [["/lead key name: Sam", "Sam's new code, inside the mail to send Sam."]],
