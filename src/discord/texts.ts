@@ -1,6 +1,6 @@
 import type { ExportOutcome } from "../exports/exports.js";
 import type { IamOutcome } from "../members/iam.js";
-import type { LoginCodeOutcome } from "../members/login-code.js";
+import type { LoginCodeOutcome, OwnLoginCodeOutcome } from "../members/login-code.js";
 import type { OverlayOutcome } from "../overlay/overlay.js";
 import type { UploadOutcome } from "../uploads/upload.js";
 
@@ -94,10 +94,29 @@ export function loginCodeText(outcome: LoginCodeOutcome): string {
     `New login code for **${outcome.member}**. Send them this in-game mail; only you see it here:`,
     "```",
     `Your login code for the alliance website: ${outcome.code}`,
-    `Open ${outcome.site}, choose "Sign in with a code" and type it in. Keep it to yourself.`,
+    `Open ${outcome.site}, type it in and choose "Sign in". Keep it to yourself.`,
     "```",
-    `Any code or overlay key ${outcome.member} had before no longer works.`,
+    `Any code ${outcome.member} had before no longer works. Their overlay key stays.`,
   ].join("\n");
+}
+
+/** /login: the member's own login code, only to them. */
+export function ownLoginCodeText(outcome: OwnLoginCodeOutcome): string {
+  switch (outcome.kind) {
+    case "code":
+      return [
+        `Your login code for the alliance website, **${outcome.member}**. Only you see it here:`,
+        "```",
+        outcome.code,
+        "```",
+        `Open ${outcome.site}, type it in and choose **Sign in**. The same code works on all your devices; keep it to yourself.`,
+        "Any code you had before no longer works, so the devices that used it ask for this one. Your overlay key stays.",
+      ].join("\n");
+    case "who":
+      return "Who are you in the game? Tell Carlos once with **/iam**, then use **/login** again.";
+    case "failed":
+      return outcome.error;
+  }
 }
 
 /** /overlay: the connect code is shown only here, only to the member. */

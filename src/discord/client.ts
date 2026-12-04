@@ -34,8 +34,8 @@ import type { UploadQueueStore } from "../storage/upload-queue-store.js";
 import { attachmentsOf, RETRY_UPLOAD, retryRow, startUploadQueue, type UploadQueue } from "./upload-queue.js";
 import { buildCommands, faqText, leadText, WHISPER_OPTIONS, wantsHelp } from "./commands.js";
 import { findHelp, helpDetails, helpOverview } from "./help.js";
-import { exportText, iamText, linkText, loginCodeText, overlayText, queuedText, uploadText } from "./texts.js";
-import { loginCode } from "../members/login-code.js";
+import { exportText, iamText, linkText, loginCodeText, overlayText, ownLoginCodeText, queuedText, uploadText } from "./texts.js";
+import { loginCode, ownLoginCode } from "../members/login-code.js";
 import { overlayKey } from "../overlay/overlay.js";
 import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_PART, SIEGE_RESULT } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard, type KvkDeps } from "./kvk-board.js";
@@ -252,7 +252,7 @@ async function fuckoff(interaction: ChatInputCommandInteraction, w: Wiring): Pro
 }
 
 /** Commands whose answer only the asker sees: linking, private screenshots, overlay keys and leadership. */
-const PRIVATE_COMMANDS: ReadonlySet<string> = new Set(["iam", "whisper", "overlay", "player", "duel", "faq", "lead"]);
+const PRIVATE_COMMANDS: ReadonlySet<string> = new Set(["iam", "whisper", "overlay", "login", "player", "duel", "faq", "lead"]);
 
 /**
  * Shows an error or refusal only to the asker. A public answer's placeholder is removed first, so the channel
@@ -289,6 +289,16 @@ async function command(interaction: ChatInputCommandInteraction, w: Wiring): Pro
     await interaction.editReply(iamText(outcome, w.config.uploadChannelId));
   } else if (name === "whisper") {
     await whisper(interaction, w);
+  } else if (name === "login") {
+    const outcome = await ownLoginCode(interaction.user.id, {
+      memberOf: (id) => w.upload.memberOf(id),
+      callSheet: w.callSheet,
+      membersUrl: w.config.sheets.members,
+    });
+    // the code itself never goes to the log
+    if (outcome.kind === "code") w.log(`/login: new login code for ${outcome.member}.`);
+    if (outcome.kind === "failed") w.log(`/login ${interaction.user.id}: ${outcome.error}`);
+    await interaction.editReply({ content: ownLoginCodeText(outcome), allowedMentions: NO_PINGS });
   } else if (name === "overlay") {
     const outcome = await overlayKey(interaction.user.id, interaction.options.getBoolean("off") ?? false, {
       memberOf: (id) => w.upload.memberOf(id),

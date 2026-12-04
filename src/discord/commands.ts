@@ -60,6 +60,14 @@ export const overlayCommand = withHelp(
     .addBooleanOption((o) => o.setName("off").setDescription("Turn your current key off instead of making a new one")),
 );
 
+/** /login: your own login code for the alliance website, only to you (for the member you linked with /iam). */
+export const loginCommand = withHelp(
+  new SlashCommandBuilder()
+    .setName("login")
+    .setDescription("Your personal login code for the alliance website, only to you")
+    .setDMPermission(false),
+);
+
 /** /player: your own combat card (the name you linked with /iam), only to you. Officers look others up with /lead player. */
 export const playerCommand = withHelp(
   new SlashCommandBuilder()
@@ -278,6 +286,7 @@ function helpCommand(sheets: Sheets): CommandBuilder {
 /** The commands for this alliance: the sheet commands only for the sheets Carlos has a link to. */
 export function buildCommands(sheets: Sheets): RESTPostAPIChatInputApplicationCommandsJSONBody[] {
   const list: CommandBuilder[] = [iamCommand, whisperCommand, overlayCommand];
+  if (websiteOf(sheets.members)) list.push(loginCommand);
   if (sheets.members) list.push(farmsCommand);
   if (sheets.stats) list.push(playerCommand);
   if (sheets.duel) list.push(duelCommand);

@@ -14,6 +14,15 @@ describe("buildCommands", () => {
     expect(buildCommands({}).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "help", "lead"]);
   });
 
+  it("offers /login, private to the member, only when Alliance Members is the web-app's door", () => {
+    const names = buildCommands({ members: "https://web.example/door/members" }).map((c) => c.name);
+    expect(names.slice(0, 4)).toEqual(["iam", "whisper", "overlay", "login"]);
+    expect(buildCommands({ members: url }).map((c) => c.name)).not.toContain("login");
+    const help = buildCommands({ members: "https://web.example/door/members" }).find((c) => c.name === "help");
+    const command = help?.options?.[0];
+    expect(command && "choices" in command ? command.choices?.map((c) => c.value) : []).toContain("login");
+  });
+
   it("puts /farms, /tracker and /alliance with Alliance Members, which keeps the list and the tracker key", () => {
     expect(buildCommands({ members: url }).map((c) => c.name)).toEqual(["iam", "whisper", "overlay", "farms", "tracker", "alliance", "help", "lead"]);
   });
