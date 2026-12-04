@@ -2,6 +2,7 @@ import type { Client } from "discord.js";
 import type { IntelRank, Sheet } from "../sheet/sheet.js";
 import type { RankStore, RankWait } from "../storage/rank-store.js";
 import { rankReactions, showRanks } from "../uploads/rank.js";
+import { watchLog } from "./watch-log.js";
 
 export interface RankWatchDeps {
   readonly sheet: Pick<Sheet, "uploadRanks">;
@@ -20,7 +21,7 @@ const TICK_MS = 5 * 60_000;
  */
 export function startRankWatch(client: Client, d: RankWatchDeps): () => void {
   let busy = false;
-  let lastError = "";
+  const errors = watchLog(d.log, "Upload ranks not shown");
   const react = async (w: RankWait, rank: IntelRank): Promise<boolean> => {
     const channel = await client.channels.fetch(w.channelId).catch(() => null);
     if (!channel?.isTextBased()) return false;
@@ -37,11 +38,9 @@ export function startRankWatch(client: Client, d: RankWatchDeps): () => void {
     busy = true;
     try {
       await showRanks({ sheet: d.sheet, store: d.store, react, now: d.now });
-      lastError = "";
+      errors.ok();
     } catch (e) {
-      const text = String(e);
-      if (text !== lastError) d.log(`Upload ranks not shown: ${text}`);
-      lastError = text;
+      errors.failed(e);
     } finally {
       busy = false;
     }

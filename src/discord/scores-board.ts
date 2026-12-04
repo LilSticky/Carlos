@@ -3,6 +3,7 @@ import { ChannelType, type AnyThreadChannel, type Client } from "discord.js";
 import type { CallSheet } from "../exports/exports.js";
 import { readScores, scoreEmbeds, stampEmbeds } from "../scores/scores.js";
 import type { BoardStore } from "../storage/board-store.js";
+import { watchLog } from "./watch-log.js";
 
 export interface ScoresDeps {
   readonly callSheet: CallSheet;
@@ -34,7 +35,7 @@ async function findThread(client: Client, id: string): Promise<AnyThreadChannel 
  * Returns a stop function.
  */
 export function startScoresBoard(client: Client, d: ScoresDeps): () => void {
-  let lastError = "";
+  const errors = watchLog(d.log, "Scoreboard post");
   let busy = false;
   const tick = async () => {
     if (busy) return;
@@ -42,7 +43,7 @@ export function startScoresBoard(client: Client, d: ScoresDeps): () => void {
     try {
       const data = readScores(await d.callSheet("members", "scores", {}));
       if (!data) throw new Error("the sheet sent an answer Carlos cannot read");
-      lastError = "";
+      errors.ok();
       const embeds = scoreEmbeds(data, d.uploadChannelId);
       const hash = createHash("sha256").update(JSON.stringify(embeds)).digest("hex");
       const saved = d.store.get(KEY);
@@ -66,9 +67,7 @@ export function startScoresBoard(client: Client, d: ScoresDeps): () => void {
       d.log("Scoreboard post: posted.");
     } catch (e) {
       // the same problem is logged once, not every quarter hour
-      const text = e instanceof Error ? e.message : String(e);
-      if (text !== lastError) d.log(`Scoreboard post: ${text}`);
-      lastError = text;
+      errors.failed(e);
     } finally {
       busy = false;
     }

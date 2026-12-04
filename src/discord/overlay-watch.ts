@@ -1,5 +1,6 @@
 import { AttachmentBuilder, type Client } from "discord.js";
 import { postOverlayUploads, type OverlayPostDeps } from "../overlay/overlay-posts.js";
+import { watchLog } from "./watch-log.js";
 
 export interface OverlayWatchDeps extends Omit<OverlayPostDeps, "post"> {
   /** The upload channel (UPLOAD_CHANNEL_ID): overlay uploads show up there like the members' own posts. */
@@ -17,7 +18,7 @@ const TICK_MS = 2 * 60_000;
  */
 export function startOverlayWatch(client: Client, d: OverlayWatchDeps): () => void {
   let busy = false;
-  let lastError = "";
+  const errors = watchLog(d.log, "Overlay uploads not posted");
   const post: OverlayPostDeps["post"] = async (text, pictures) => {
     const channel = await client.channels.fetch(d.channelId);
     if (!channel?.isSendable()) throw new Error(`Carlos cannot post in the upload channel ${d.channelId}.`);
@@ -31,11 +32,9 @@ export function startOverlayWatch(client: Client, d: OverlayWatchDeps): () => vo
     try {
       const n = await postOverlayUploads({ ...d, post });
       if (n) d.log(`Posted ${n} overlay upload${n === 1 ? "" : "s"} in the upload channel.`);
-      lastError = "";
+      errors.ok();
     } catch (e) {
-      const text = String(e);
-      if (text !== lastError) d.log(`Overlay uploads not posted: ${text}`);
-      lastError = text;
+      errors.failed(e);
     } finally {
       busy = false;
     }

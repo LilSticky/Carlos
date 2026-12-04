@@ -4,6 +4,7 @@ import { dueQuests, questEmbed } from "../scores/quest-post.js";
 import { readScores } from "../scores/scores.js";
 import type { QuestStore } from "../storage/quest-store.js";
 import { announce } from "./announce.js";
+import { watchLog } from "./watch-log.js";
 
 export interface QuestDeps {
   readonly callSheet: CallSheet;
@@ -47,7 +48,7 @@ export async function questCards(d: QuestDeps, now: Date, anyHour: boolean): Pro
  * card is still to come, it waits: the card goes out with the vote. Returns a stop function.
  */
 export function startQuestBoard(client: Client, d: QuestDeps): () => void {
-  let lastError = "";
+  const errors = watchLog(d.log, "Quest post");
   let busy = false;
   const tick = async () => {
     if (busy) return;
@@ -55,16 +56,14 @@ export function startQuestBoard(client: Client, d: QuestDeps): () => void {
     try {
       const now = d.now();
       const cards = await questCards(d, now, false);
-      lastError = "";
+      errors.ok();
       if (!cards.embeds.length || (d.kvkInviteLater && (await d.kvkInviteLater(now)))) return;
       const msg = await announce(client, d.channelId, { embeds: cards.embeds }, false);
       cards.posted(d.channelId, msg.id);
       d.log(`Quest post: ${cards.names.join(", ")}.`);
     } catch (e) {
       // the same problem is logged once, not every quarter hour
-      const text = e instanceof Error ? e.message : String(e);
-      if (text !== lastError) d.log(`Quest post: ${text}`);
-      lastError = text;
+      errors.failed(e);
     } finally {
       busy = false;
     }

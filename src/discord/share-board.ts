@@ -2,6 +2,7 @@ import type { Client } from "discord.js";
 import type { CallSheet } from "../exports/exports.js";
 import { readNewShares, shareEmbed } from "../shares/shares.js";
 import { announce } from "./announce.js";
+import { watchLog } from "./watch-log.js";
 
 export interface ShareDeps {
   readonly callSheet: CallSheet;
@@ -20,7 +21,7 @@ const TICK_MS = 5 * 60_000;
  * Returns a stop function.
  */
 export function startShareBoard(client: Client, d: ShareDeps): () => void {
-  let lastError = "";
+  const errors = watchLog(d.log, "Shared squads");
   let busy = false;
   const tick = async () => {
     if (busy) return;
@@ -28,7 +29,7 @@ export function startShareBoard(client: Client, d: ShareDeps): () => void {
     try {
       const shares = readNewShares(await d.callSheet("members", "newShares", {}));
       if (!shares) throw new Error("the web-app sent an answer Carlos cannot read");
-      lastError = "";
+      errors.ok();
       for (const s of shares) {
         try {
           await announce(client, d.channelId, { embeds: [shareEmbed(s, d.origin)] }, false);
@@ -39,9 +40,7 @@ export function startShareBoard(client: Client, d: ShareDeps): () => void {
         }
       }
     } catch (e) {
-      const text = e instanceof Error ? e.message : String(e);
-      if (text !== lastError) d.log(`Shared squads: ${text}`);
-      lastError = text;
+      errors.failed(e);
     } finally {
       busy = false;
     }

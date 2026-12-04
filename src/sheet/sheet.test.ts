@@ -108,6 +108,23 @@ describe("sheet", () => {
     const f = fakeFetch(() => new Response("busy", { status: 503 }));
     await expect(createSheet({ url: URL_, secret: SECRET, fetch: f.fetch }).members()).rejects.toThrow(/HTTP 503/);
   });
+
+  it("marks no answer, and the host's 405 while the web-app restarts, as unreachable", async () => {
+    const door = "https://web.example/door/members";
+    const errorOf = (fetch: typeof globalThis.fetch) =>
+      callWebApp({ url: door, secret: SECRET, fetch }, "members").then(() => null, (e: unknown) => e as SheetError);
+    const restarting = await errorOf((async () => new Response("<html>405 Not Allowed</html>", { status: 405 })) as typeof globalThis.fetch);
+    expect(restarting).toBeInstanceOf(SheetError);
+    expect(restarting?.unreachable).toBe(true);
+    expect(restarting?.message).toMatch(/HTTP 405.*restarting/);
+    const gone = await errorOf((async () => {
+      throw new TypeError("network down");
+    }) as typeof globalThis.fetch);
+    expect(gone?.unreachable).toBe(true);
+    // the door's own failure would be a bug: that is no restart
+    const crashed = await errorOf((async () => new Response("boom", { status: 500 })) as typeof globalThis.fetch);
+    expect(crashed?.unreachable).toBe(false);
+  });
 });
 
 describe("callWebApp redirects", () => {

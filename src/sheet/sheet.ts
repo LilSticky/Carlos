@@ -78,6 +78,11 @@ export class SheetError extends Error {
     readonly setup = false,
     /** Seconds until the sheet takes this again (a limit per hour that lifts by itself), when it said so. */
     readonly retryAfter?: number,
+    /**
+     * True when the answer never came from the sheet or the web-app: no answer at all, or an error page of the host
+     * in between, as while the web-app restarts. Watchers try again next round and say so only when it lasts.
+     */
+    readonly unreachable = false,
   ) {
     super(message);
     this.name = "SheetError";
@@ -121,6 +126,12 @@ function readable<T>(schema: z.ZodType<T>, value: unknown): T {
 /** The web-app's door for an area (https://<host>/door/<area>), which took over from the sheets' /exec links. */
 const DOOR = /^https:\/\/[^/]+\/door\/[a-z]+$/i;
 
+/**
+ * The door itself always answers HTTP 200, so these come from Cloudflare or the host in front of it: 405 is what
+ * the host answers a POST with while the web-app restarts (every deployment), 5xx while it is down or slow.
+ */
+const HOST_IN_BETWEEN = new Set([405, 502, 503, 504, 520, 521, 522, 523, 524, 530]);
+
 export interface SheetOptions {
   readonly url: string;
   readonly secret: string;
@@ -151,7 +162,15 @@ export async function callWebApp(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
-    throw new SheetError("The alliance sheet did not answer. Please try again in a few minutes.");
+    throw new SheetError("The alliance sheet did not answer. Please try again in a few minutes.", false, undefined, true);
+  }
+  if (!res.ok && DOOR.test(options.url) && HOST_IN_BETWEEN.has(res.status)) {
+    throw new SheetError(
+      `The alliance web-app cannot be reached right now (HTTP ${res.status}); it may be restarting. Please try again in a minute.`,
+      false,
+      undefined,
+      true,
+    );
   }
   if (!res.ok) throw new SheetError(`The alliance sheet answered with an error (HTTP ${res.status}). Please try again later.`);
   let body: unknown;

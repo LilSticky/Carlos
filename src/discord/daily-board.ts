@@ -3,6 +3,7 @@ import { dailyDue, dailyMessage, readDaily, type Daily } from "../coachman/daily
 import type { CallSheet } from "../exports/exports.js";
 import type { DailyStore } from "../storage/daily-store.js";
 import { announce } from "./announce.js";
+import { watchLog } from "./watch-log.js";
 
 export interface DailyDeps {
   readonly callSheet: CallSheet;
@@ -26,19 +27,17 @@ const ASK_MS = 15 * 60_000;
 export function startDailyBoard(client: Client, d: DailyDeps): () => void {
   let next: Daily | undefined;
   let askedAt = 0;
-  let lastError = "";
+  const errors = watchLog(d.log, "Daily post");
   let busy = false;
   const ask = async (): Promise<Daily | undefined> => {
     try {
       const read = readDaily(await d.callSheet("coachman", "daily", {}));
       if (!read) throw new Error("the sheet sent an answer Carlos cannot read");
-      lastError = "";
+      errors.ok();
       return read;
     } catch (e) {
       // the same problem (no coachman yet, week over) is logged once, not every quarter hour
-      const message = e instanceof Error ? e.message : String(e);
-      if (message !== lastError) d.log(`Daily post: ${message}`);
-      lastError = message;
+      errors.failed(e);
       return undefined;
     }
   };
