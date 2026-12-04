@@ -5,6 +5,7 @@ import { connect } from "./discord/client.js";
 import { webOrigin } from "./shares/shares.js";
 import { MemberList } from "./members/members.js";
 import { isOfficer } from "./members/officers.js";
+import { readWebLinks, syncLinks } from "./members/link-sync.js";
 import { callWebApp, createSheet, SheetError } from "./sheet/sheet.js";
 import { LinkStore, openDatabase } from "./storage/link-store.js";
 import { GuideStore } from "./storage/guide-store.js";
@@ -188,6 +189,26 @@ await watchActivity(client, {
     channel: logChannel,
     log,
 });
+// the web-app keeps the Discord links since the switch-over: copy them now and every 10 minutes, so a link Carlos
+// lost comes back by itself
+if (/\/door\/members$/.test(config.sheets.members)) {
+    const sync = async () => {
+        try {
+            const r = syncLinks(readWebLinks(await callSheet("members", "links", {})), links, new Date());
+            if (r.restored.length)
+                log(`Links restored from the web-app: ${r.restored.join(", ")}`);
+            if (r.dropped.length)
+                log(`Links the web-app no longer has, forgotten: ${r.dropped.join(", ")}`);
+            for (const l of r.resend)
+                await callSheet("members", "link", { discordId: l.discordId, name: l.member });
+        }
+        catch (e) {
+            log(`Links not synced with the web-app: ${e instanceof Error ? e.message : String(e)}`);
+        }
+    };
+    void sync();
+    setInterval(() => void sync(), 10 * 60_000).unref();
+}
 for (const signal of ["SIGINT", "SIGTERM"]) {
     process.once(signal, () => {
         log(`${signal}: Carlos goes offline.`);
