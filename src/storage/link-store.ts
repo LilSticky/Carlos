@@ -62,6 +62,16 @@ export class LinkStore {
       .run(discordId, member, at.toISOString());
   }
 
+  /** Every link, for the sync with the web-app. */
+  all(): Link[] {
+    return this.db.prepare("SELECT discord_id AS discordId, member, linked_at AS linkedAt FROM links").all() as unknown as Link[];
+  }
+
+  /** Forgets the link of one Discord account. */
+  unlink(discordId: string): void {
+    this.db.prepare("DELETE FROM links WHERE discord_id = ?").run(discordId);
+  }
+
   /** Frees a member name from every Discord account that holds it. */
   release(member: string): void {
     this.db.prepare("DELETE FROM links WHERE member = ? COLLATE NOCASE").run(member);
