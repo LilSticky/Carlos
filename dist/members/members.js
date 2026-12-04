@@ -7,6 +7,24 @@ export function findMember(names, typed) {
     const key = fold(typed);
     return key ? names.find((n) => fold(n) === key) : undefined;
 }
+/**
+ * The member a name typed into /iam or /lead link means: an exact match as in findMember, else the one member whose
+ * name starts with what was typed when at most 3 letters are left off (a member who sends "Muffinma" before picking
+ * the suggestion). Two such names, or a shorter text, stay unknown, so nobody is linked to the wrong player.
+ */
+export function findTypedMember(names, typed) {
+    const exact = findMember(names, typed);
+    if (exact)
+        return exact;
+    const key = fold(typed);
+    if (key.length < 4)
+        return undefined;
+    const near = names.filter((n) => {
+        const f = fold(n);
+        return f.startsWith(key) && f.length - key.length <= 3;
+    });
+    return near.length === 1 ? near[0] : undefined;
+}
 /** Up to `limit` names for autocomplete: names that start with the text first, then names that contain it. */
 export function suggestMembers(names, typed, limit = 25) {
     const key = fold(typed);

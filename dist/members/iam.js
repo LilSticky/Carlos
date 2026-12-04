@@ -1,5 +1,5 @@
 import { SheetError } from "../sheet/sheet.js";
-import { findMember } from "./members.js";
+import { findTypedMember } from "./members.js";
 /** /iam: a member says which name on the member list is theirs. A name held by another account stays theirs. */
 export async function claimName(discordId, typed, deps) {
     const member = await lookUp(typed, deps);
@@ -40,7 +40,7 @@ async function lookUp(typed, deps) {
     catch (e) {
         return { kind: "failed", error: e instanceof SheetError ? e.message : "Something went wrong. Please try again." };
     }
-    return findMember(names, typed) ?? { kind: "unknown", typed: typed.trim() };
+    return findTypedMember(names, typed) ?? { kind: "unknown", typed: typed.trim() };
 }
 async function mirrorLink(discordId, member, deps) {
     try {
