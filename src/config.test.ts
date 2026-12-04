@@ -36,11 +36,18 @@ describe("readConfig", () => {
     expect(() => readConfig({ ...good, EVENTS_URL: "https://example.com" })).toThrow(/EVENTS_URL must be the \/exec link/);
   });
 
+  it("finds Alliance Duel next to the members door, which only the web-app has", () => {
+    expect(readConfig(good).sheets.duel).toBeUndefined();
+    const own = "https://other.example.org/door/duel";
+    expect(readConfig({ ...good, MEMBERS_URL: "https://alliance.example.org/door/members", DUEL_URL: own }).sheets.duel).toBe(own);
+  });
+
   it("takes the web-app's door of an area after the switch-over", () => {
     const door = "https://alliance.example.org/door/members";
     expect(readConfig({ ...good, MEMBERS_URL: door, KVK_URL: "https://alliance.example.org/door/kvk" }).sheets).toEqual({
       members: door,
       kvk: "https://alliance.example.org/door/kvk",
+      duel: "https://alliance.example.org/door/duel",
     });
     expect(() => readConfig({ ...good, MEMBERS_URL: "http://alliance.example.org/door/members" })).toThrow(/MEMBERS_URL/);
     expect(() => readConfig({ ...good, MEMBERS_URL: "https://alliance.example.org/members" })).toThrow(/MEMBERS_URL/);

@@ -28,7 +28,7 @@ export interface Config {
   readonly guideForumId?: string;
 }
 
-export type SheetKey = "coachman" | "events" | "kvk" | "stats" | "members" | "siege";
+export type SheetKey = "coachman" | "events" | "kvk" | "stats" | "members" | "siege" | "duel";
 
 /** The setting that holds each sheet's /exec link. */
 export const SHEET_SETTINGS = {
@@ -38,6 +38,7 @@ export const SHEET_SETTINGS = {
   stats: "STATS_URL",
   members: "MEMBERS_URL",
   siege: "SIEGE_URL",
+  duel: "DUEL_URL",
 } as const satisfies Record<SheetKey, string>;
 
 // the sheet's /exec link, or since the switch-over the web-app's door for that area (https://<host>/door/<area>)
@@ -64,6 +65,8 @@ const schema = z.object({
   STATS_URL: execLink.optional(),
   MEMBERS_URL: execLink,
   SIEGE_URL: execLink.optional(),
+  // Alliance Duel has no sheet of its own: only the web-app's door; by default next to the members door
+  DUEL_URL: execLink.optional(),
   // the alliance's announcement channel; SIEGE_CHANNEL_ID (the old siege channel) is no longer read
   ANNOUNCE_CHANNEL_ID: snowflake.default("1575230778902716446"),
   LOG_CHANNEL_ID: snowflake.default("1577065040572579870"),
@@ -87,6 +90,8 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>): C
     const url = e[SHEET_SETTINGS[key]];
     if (url) sheets[key] = url;
   }
+  // the web-app's Alliance Duel door sits next to its members door; the sheets never had one
+  if (!sheets.duel && /\/door\/members$/i.test(e.MEMBERS_URL)) sheets.duel = e.MEMBERS_URL.replace(/\/door\/members$/i, "/door/duel");
   return {
     discordToken: e.DISCORD_TOKEN,
     appId: e.DISCORD_APP_ID,

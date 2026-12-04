@@ -98,6 +98,18 @@ export const MEMBER_HELP: readonly HelpEntry[] = [
     ],
   },
   {
+    name: "duel",
+    sheet: "duel",
+    summary: "Your Alliance Duel and your next steps, only to you",
+    details:
+      "Shows your own Alliance Duel, only to you: your average reward level against the target, how many days you " +
+      "reached the target, your streak of weeks at target and your weekly AD. Under **Your next steps** Carlos says " +
+      "where you have the most room to grow, for example your weakest duel day or a week that fell behind the one " +
+      "before. **Standing out** names who did best: highest reward level, top risers, all days at level 9 last week " +
+      "and the longest streaks. Carlos takes the name you told him with **/iam**. Nobody else sees your figures.",
+    examples: [["/duel", "Your Alliance Duel, your next steps and who stands out."]],
+  },
+  {
     name: "tracker",
     sheet: "members",
     summary: "A player from the tracker, with what our sheets know",
@@ -233,6 +245,16 @@ export const LEAD_HELP: readonly HelpEntry[] = [
       ["/lead vote which: Special nomination vote", "The nominee vote."],
       ["/lead vote which: Guard vote", "The guard vote."],
     ],
+  },
+  {
+    name: "lead drops",
+    sheet: "duel",
+    summary: "Who scored fewer AD points than the week before",
+    details:
+      "Lists, only to you, every member whose weekly Alliance Duel score fell against the week before, the biggest " +
+      "fall first: both weeks, the change in points and in percent. Members never see this list; they get their own " +
+      "next steps with **/duel**. The whole list, with the heatmap, is on the website under Members, Performance.",
+    examples: [["/lead drops", "This week's drops against the week before."]],
   },
   {
     name: "lead stats",

@@ -12,7 +12,7 @@ with everything else.
   not enough: Carlos still checks the rank, and only R4 and R5 on the sheet's member list may use it. Discord
   roles decide only who sees the command.
 - **Member commands answer in the channel for everyone** when they only show alliance texts, cards or the farm
-  list. Only `/iam`, `/whisper`, `/overlay`, `/me`, `/player` and `/lead` answer privately. Errors and refusals are always private: a
+  list. Only `/iam`, `/whisper`, `/overlay`, `/me`, `/player`, `/duel` and `/lead` answer privately. Errors and refusals are always private: a
   failed public command leaves nothing in the channel. `/player` shows only the asker's own card (the name linked
   with `/iam`); other players' cards are for R4/R5 with `/lead player`. *Change squads* opens a private editor, only
   for the player (linked with `/iam`) and R4/R5.
@@ -25,6 +25,9 @@ with everything else.
   guide forum (`src/guide/guide.ts`); change it together with the command.
 - **Member numbers stay private.** AD scores and donations are shown to the member themselves (`/me`) and to
   officers (`/lead stats`), never to other members.
+- **Highlights for members, drops for officers** (web-app specs/004): members see their own Alliance Duel figures with
+  next steps and who stands out for the good (`/duel`), never a list of who dropped or scored nothing; that is
+  `/lead drops`.
 - **The logic stays in the sheets** (`AGENTS.md`): every command calls an existing sheet action.
 
 ## Member commands
@@ -37,6 +40,7 @@ with everything else.
 | `/farms` | Untagged players with lots of resources, a menu each for most grain, timber and herb; picking one reserves it for 15 minutes, Hit puts it on cooldown, Gone? Retrace finds where it went | Members `farms`, `reserve`, `hit`, `retrace` |
 | `/me` | Your own card: this week's AD scores, donations, when you drive or guard | Coachman `search` for your linked name |
 | `/player` | Your own combat card, only to you (the name linked with `/iam`): the overview, with buttons for Squads, Event Lineups, Gear, Skills (one squad at a time: which skill to level next, from the heroes' Skill tabs), Tech and Raven. Under Squads, *Change squads*: one squad at a time, set its number (Squad ? until known; the squad there swaps) or swap a hero, saved in the sheet | Statistics `card`; Members `squadFix` |
+| `/duel` | Your own Alliance Duel, only to you: reward level against the target, days at target, streak, weekly AD; your next steps (weakest duel day, a week behind the one before); and who stands out (highest reward level, top risers, all 9s, streaks) | web-app duel `highlights` (name = your /iam name) |
 | `/tracker name [kingdom]` | A player from the Last Asylum Tracker with what our sheets know: location, Might, alliance and rank, plus squads and report intel when the sheets have them. Names are suggested from the sheets and resolved to the uid; any other complete name goes to the tracker. **Update** under the card asks the tracker again; the footer and a link button say to press Update Map on `lastasylumtracker.com/map?kid=<Kingdom>` first | Members `trackerPlayer` (uid, `fresh` on Update), Statistics `people` (with uid) and `card` |
 | `/alliance search [kingdom]` | An alliance by tag or full name (our Kingdom by default) with its members by rank; a menu shows a member's /tracker card privately | Members `trackerAlliance` |
 | `/rotation` | This week's coachman schedule, for everyone in the channel; while it is a draft, only that it is still being planned. Not `/schedule`: Discord's own command of that name hides an app's. | Coachman `schedule` |
@@ -59,6 +63,7 @@ here, not with the member commands.
 | `/lead driver` | The driver reminder to send on | Coachman `driver` |
 | `/lead notice` | The nominee notice | Coachman `notice` |
 | `/lead vote which` | The vote list: `nominees` or `guards` | Statistics `votes`, `guards` |
+| `/lead drops` | Who scored fewer Alliance Duel points than the week before, biggest fall first, only to the officer | web-app duel `performance` |
 | `/lead stats name` | All numbers of one member | Statistics `stats` |
 | `/lead player name` | Any player's combat card (members and players seen in reports), only to the officer, with the menu to the other matches and *Change squads* | Statistics `card`, `people` for autocomplete; Members `squadFix` |
 | `/lead siege` | Makes the Undead Siege defense plan now and posts it in this channel (Carlos also posts the invitation and the plan by itself in `ANNOUNCE_CHANNEL_ID`) | Undead Siege `next`, `plan` |

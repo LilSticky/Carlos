@@ -21,6 +21,7 @@ import { CARD_MENU, cardMessage, fetchCard as fetchPlayerCard, isPlayerCardCompo
 import { suggestPeople, type PeopleList } from "../cards/people.js";
 import { scheduleEmbed } from "../cards/schedule.js";
 import { readStats, statsEmbeds } from "../cards/stats.js";
+import { dropsEmbed, duelEmbeds, readDuelDrops, readDuelHighlights } from "../cards/duel.js";
 import type { Config } from "../config.js";
 import { runExport, TEXTS, toMessages, type CallSheet, type TextKey } from "../exports/exports.js";
 import { farmCard, farmOptions, farmsText, readFarmList, readHit, readRetrace, RESOURCES, type Farm, type FarmList } from "../farms/farms.js";
@@ -248,7 +249,7 @@ async function fuckoff(interaction: ChatInputCommandInteraction, w: Wiring): Pro
 }
 
 /** Commands whose answer only the asker sees: linking, private screenshots, overlay keys and leadership. */
-const PRIVATE_COMMANDS: ReadonlySet<string> = new Set(["iam", "whisper", "overlay", "player", "faq", "lead"]);
+const PRIVATE_COMMANDS: ReadonlySet<string> = new Set(["iam", "whisper", "overlay", "player", "duel", "faq", "lead"]);
 
 /**
  * Shows an error or refusal only to the asker. A public answer's placeholder is removed first, so the channel
@@ -298,6 +299,8 @@ async function command(interaction: ChatInputCommandInteraction, w: Wiring): Pro
     await farms(interaction, w);
   } else if (name === "player") {
     await player(interaction, w);
+  } else if (name === "duel") {
+    await duel(interaction, w);
   } else if (name === "tracker") {
     await tracker(interaction, w);
   } else if (name === "alliance") {
@@ -342,6 +345,8 @@ async function lead(interaction: ChatInputCommandInteraction, w: Wiring): Promis
     await interaction.editReply(linkText(outcome, user.id));
   } else if (sub === "stats") {
     await stats(interaction, w);
+  } else if (sub === "drops") {
+    await drops(interaction, w);
   } else if (sub === "player") {
     await showCard(interaction, interaction.options.getString("name", true).trim(), true, w);
   } else if (sub === "siege" && w.siege) {
@@ -669,6 +674,50 @@ async function updateTracker(interaction: ButtonInteraction, w: Wiring): Promise
 }
 
 /** /lead stats: a member's full statistics as tables, seen only by the asker (lead() checked the rank). */
+/** /duel: the asker's own Alliance Duel figures and next steps, and who stands out; only to the asker. */
+async function duel(interaction: ChatInputCommandInteraction, w: Wiring): Promise<void> {
+  const member = w.upload.memberOf(interaction.user.id);
+  if (!member) {
+    await interaction.editReply("Carlos does not know who you are in the game yet. Tell him once with **/iam**, then try again.");
+    return;
+  }
+  const answer = await askDuel(interaction, w, "/duel", "highlights", { name: member }, readDuelHighlights);
+  if (answer) await interaction.editReply({ embeds: duelEmbeds(answer), allowedMentions: NO_PINGS });
+}
+
+/** /lead drops: who scored fewer Alliance Duel points than the week before, for R4 and R5 only (lead checked it). */
+async function drops(interaction: ChatInputCommandInteraction, w: Wiring): Promise<void> {
+  const answer = await askDuel(interaction, w, "/lead drops", "performance", {}, readDuelDrops);
+  if (!answer) return;
+  w.log(`/lead drops by ${interaction.user.id}.`);
+  await interaction.editReply({ embeds: [dropsEmbed(answer)], allowedMentions: NO_PINGS });
+}
+
+/** One read of the web-app's Alliance Duel door; a refusal or an unreadable answer is said to the asker. */
+async function askDuel<T>(
+  interaction: ChatInputCommandInteraction,
+  w: Wiring,
+  what: string,
+  action: string,
+  args: Record<string, unknown>,
+  read: (raw: unknown) => T | undefined,
+): Promise<T | undefined> {
+  let raw: unknown;
+  try {
+    raw = await w.callSheet("duel", action, args);
+  } catch (e) {
+    if (e instanceof SheetError && e.setup) w.log(`${what}: ${e.message}`);
+    await interaction.editReply(e instanceof SheetError ? e.message : "Something went wrong. Please try again.");
+    return undefined;
+  }
+  const answer = read(raw);
+  if (!answer) {
+    w.log(`${what}: the web-app sent an answer Carlos cannot read.`);
+    await interaction.editReply("The web-app sent an answer Carlos cannot read.");
+  }
+  return answer;
+}
+
 async function stats(interaction: ChatInputCommandInteraction, w: Wiring): Promise<void> {
   const name = interaction.options.getString("name", true).trim();
   let raw: unknown;
