@@ -34,9 +34,9 @@ import type { UploadQueueStore } from "../storage/upload-queue-store.js";
 import { attachmentsOf, RETRY_UPLOAD, retryRow, startUploadQueue, type UploadQueue } from "./upload-queue.js";
 import { buildCommands, faqText, leadText, WHISPER_OPTIONS, wantsHelp } from "./commands.js";
 import { findHelp, helpDetails, helpOverview } from "./help.js";
-import { exportText, iamText, linkText, loginCodeText, overlayText, ownLoginCodeText, queuedText, uploadText } from "./texts.js";
+import { exportText, iamText, linkText, loginCodeText, recorderText, ownLoginCodeText, queuedText, uploadText } from "./texts.js";
 import { loginCode, ownLoginCode } from "../members/login-code.js";
-import { overlayKey } from "../overlay/overlay.js";
+import { recorderKey } from "../recorder/recorder.js";
 import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_PART, SIEGE_RESULT } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard, type KvkDeps } from "./kvk-board.js";
 import { startDailyBoard, type DailyDeps } from "./daily-board.js";
@@ -60,7 +60,7 @@ import { syncGuide, type GuideDeps } from "./guide-forum.js";
 import { startScoresBoard, type ScoresDeps } from "./scores-board.js";
 import { startShareBoard, type ShareDeps } from "./share-board.js";
 import { startRankWatch, type RankWatchDeps } from "./rank-watch.js";
-import { startOverlayWatch, type OverlayWatchDeps } from "./overlay-watch.js";
+import { startRecorderWatch, type RecorderWatchDeps } from "./recorder-watch.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 
 /** Littlegrayfoxy's /fuckoff: while Carlos sulks, Littlegrayfoxy's commands get a snub instead of an answer. */
@@ -95,8 +95,8 @@ export interface Wiring {
   readonly shares?: ShareDeps;
   /** The rank reaction on each read upload in the upload channel. */
   readonly ranks?: RankWatchDeps;
-  /** The overlay app's uploads, posted in the upload channel like the members' own. */
-  readonly overlayPosts?: OverlayWatchDeps;
+  /** LAP Recorder's uploads, posted in the upload channel like the members' own. */
+  readonly recorderPosts?: RecorderWatchDeps;
   readonly log: (line: string) => void;
 }
 
@@ -135,7 +135,7 @@ export async function connect(w: Wiring): Promise<Client> {
     if (w.scores) startScoresBoard(ready, w.scores);
     if (w.shares?.channelId) startShareBoard(ready, w.shares);
     if (w.ranks) startRankWatch(ready, w.ranks);
-    if (w.overlayPosts) startOverlayWatch(ready, w.overlayPosts);
+    if (w.recorderPosts) startRecorderWatch(ready, w.recorderPosts);
   });
 
   client.on(Events.InteractionCreate, (interaction) => {
@@ -251,8 +251,8 @@ async function fuckoff(interaction: ChatInputCommandInteraction, w: Wiring): Pro
   }, SULK_MS).unref();
 }
 
-/** Commands whose answer only the asker sees: linking, private screenshots, overlay keys and leadership. */
-const PRIVATE_COMMANDS: ReadonlySet<string> = new Set(["iam", "whisper", "overlay", "login", "player", "duel", "faq", "lead"]);
+/** Commands whose answer only the asker sees: linking, private screenshots, recorder keys and leadership. */
+const PRIVATE_COMMANDS: ReadonlySet<string> = new Set(["iam", "whisper", "recorder", "login", "player", "duel", "faq", "lead"]);
 
 /**
  * Shows an error or refusal only to the asker. A public answer's placeholder is removed first, so the channel
@@ -299,15 +299,15 @@ async function command(interaction: ChatInputCommandInteraction, w: Wiring): Pro
     if (outcome.kind === "code") w.log(`/login: new login code for ${outcome.member}.`);
     if (outcome.kind === "failed") w.log(`/login ${interaction.user.id}: ${outcome.error}`);
     await interaction.editReply({ content: ownLoginCodeText(outcome), allowedMentions: NO_PINGS });
-  } else if (name === "overlay") {
-    const outcome = await overlayKey(interaction.user.id, interaction.options.getBoolean("off") ?? false, {
+  } else if (name === "recorder") {
+    const outcome = await recorderKey(interaction.user.id, interaction.options.getBoolean("off") ?? false, {
       memberOf: (id) => w.upload.memberOf(id),
       callSheet: w.callSheet,
       membersUrl: w.config.sheets.members,
     });
-    if (outcome.kind === "key" || outcome.kind === "revoked") w.log(`/overlay ${outcome.kind} for ${outcome.member}.`);
-    if (outcome.kind === "failed") w.log(`/overlay ${interaction.user.id}: ${outcome.error}`);
-    await interaction.editReply(overlayText(outcome));
+    if (outcome.kind === "key" || outcome.kind === "revoked") w.log(`/recorder ${outcome.kind} for ${outcome.member}.`);
+    if (outcome.kind === "failed") w.log(`/recorder ${interaction.user.id}: ${outcome.error}`);
+    await interaction.editReply(recorderText(outcome));
   } else if (name === "farms") {
     await farms(interaction, w);
   } else if (name === "player") {

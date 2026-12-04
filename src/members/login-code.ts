@@ -6,7 +6,7 @@ import { SheetError } from "../sheet/sheet.js";
  * Login codes sign members in on the alliance website. /login gives a member their own code, only to them (for the
  * member their Discord account is linked to with /iam); /lead key lets an officer make one for any member, to send on
  * by in-game mail. A new code replaces only the member's earlier code (the browsers signed in with it are signed out);
- * their overlay key stays. The web-app makes it (members door action `loginCode`) and keeps only its hash; Carlos
+ * their recorder key stays. The web-app makes it (members door action `loginCode`) and keeps only its hash; Carlos
  * shows it once. Only the web-app has login codes: the sheets never had them.
  */
 export interface LoginCodeDeps {
