@@ -34,7 +34,8 @@ import type { UploadQueueStore } from "../storage/upload-queue-store.js";
 import { attachmentsOf, RETRY_UPLOAD, retryRow, startUploadQueue, type UploadQueue } from "./upload-queue.js";
 import { buildCommands, faqText, leadText, WHISPER_OPTIONS, wantsHelp } from "./commands.js";
 import { findHelp, helpDetails, helpOverview } from "./help.js";
-import { exportText, iamText, linkText, overlayText, queuedText, uploadText } from "./texts.js";
+import { exportText, iamText, linkText, loginCodeText, overlayText, queuedText, uploadText } from "./texts.js";
+import { loginCode } from "../members/login-code.js";
 import { overlayKey } from "../overlay/overlay.js";
 import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_RESULT } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard, type KvkDeps } from "./kvk-board.js";
@@ -343,6 +344,16 @@ async function lead(interaction: ChatInputCommandInteraction, w: Wiring): Promis
     const outcome = await assignName(user.id, interaction.options.getString("name", true), w.iam);
     if (outcome.kind === "linked") w.log(`${user.id} is ${outcome.member} (/lead link by ${interaction.user.id}).`);
     await interaction.editReply(linkText(outcome, user.id));
+  } else if (sub === "key") {
+    const outcome = await loginCode(interaction.user.id, interaction.options.getString("name", true).trim(), {
+      memberOf: (id) => w.upload.memberOf(id),
+      callSheet: w.callSheet,
+      membersUrl: w.config.sheets.members,
+    });
+    // the code itself never goes to the log
+    if (outcome.kind === "code") w.log(`/lead key: new login code for ${outcome.member} by ${interaction.user.id}.`);
+    else w.log(`/lead key by ${interaction.user.id}: ${outcome.error}`);
+    await interaction.editReply({ content: loginCodeText(outcome), allowedMentions: NO_PINGS });
   } else if (sub === "stats") {
     await stats(interaction, w);
   } else if (sub === "drops") {

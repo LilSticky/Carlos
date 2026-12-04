@@ -60,6 +60,7 @@ here, not with the member commands.
 | `/lead text what` | An alliance message only to the officer, in a code block to copy into the game. `what`: schedule, today, rules, driverguide, events, ad today, ad tomorrow, elixir, kvk | Coachman `schedule`, `daily`, `rules`, `guide`; Events `week`, `ad` (offset 0 or 1), `elixir`; KvK `roster` |
 | `/lead post what` | Posts the same messages in the announcement channel (`ANNOUNCE_CHANNEL_ID`) with @here. Posting the schedule locks it in. | as above |
 | `/lead link user name` | Sets which member a Discord account is | upload `members` |
+| `/lead key name` | A new login code for a member, only to the officer, inside the in-game mail to send them: signs them in on the website without Discord and is their overlay key, so it replaces any key they had. Only with the web-app's members door | web-app members `loginCode` (`by` = the officer, for the audit) |
 | `/lead driver` | The driver reminder to send on | Coachman `driver` |
 | `/lead notice` | The nominee notice | Coachman `notice` |
 | `/lead vote which` | The vote list: `nominees` or `guards` | Statistics `votes`, `guards` |

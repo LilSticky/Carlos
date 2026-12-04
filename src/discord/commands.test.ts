@@ -84,6 +84,13 @@ describe("buildCommands", () => {
     expect(subcommands({ stats: url })).toEqual(["link", "vote", "stats", "player"]);
   });
 
+  it("offers /lead key only when Alliance Members is the web-app's door", () => {
+    expect(subcommands({ members: url })).not.toContain("key");
+    expect(subcommands({ members: "https://web.example/door/members" })).toEqual(["link", "key"]);
+    expect(wantsHelp("lead key", [])).toBe(true);
+    expect(wantsHelp("lead key", [{ name: "name", value: "Bravo" }])).toBe(false);
+  });
+
   it("lets /lead text and post only the alliance messages of linked sheets", () => {
     for (const sub of ["text", "post"]) {
       const s = lead({ kvk: url, events: url })?.options?.find((o) => o.name === sub);
