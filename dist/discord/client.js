@@ -14,8 +14,8 @@ import { pickPictures, sendUpload } from "../uploads/upload.js";
 import { attachmentsOf, RETRY_UPLOAD, retryRow, startUploadQueue } from "./upload-queue.js";
 import { buildCommands, faqText, leadText, WHISPER_OPTIONS, wantsHelp } from "./commands.js";
 import { findHelp, helpDetails, helpOverview } from "./help.js";
-import { exportText, iamText, linkText, loginCodeText, overlayText, queuedText, uploadText } from "./texts.js";
-import { loginCode } from "../members/login-code.js";
+import { exportText, iamText, linkText, loginCodeText, overlayText, ownLoginCodeText, queuedText, uploadText } from "./texts.js";
+import { loginCode, ownLoginCode } from "../members/login-code.js";
 import { overlayKey } from "../overlay/overlay.js";
 import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_PART, SIEGE_RESULT } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard } from "./kvk-board.js";
@@ -205,7 +205,7 @@ async function fuckoff(interaction, w) {
     }, SULK_MS).unref();
 }
 /** Commands whose answer only the asker sees: linking, private screenshots, overlay keys and leadership. */
-const PRIVATE_COMMANDS = new Set(["iam", "whisper", "overlay", "player", "duel", "faq", "lead"]);
+const PRIVATE_COMMANDS = new Set(["iam", "whisper", "overlay", "login", "player", "duel", "faq", "lead"]);
 /**
  * Shows an error or refusal only to the asker. A public answer's placeholder is removed first, so the channel
  * never keeps a failed command.
@@ -242,6 +242,19 @@ async function command(interaction, w) {
     }
     else if (name === "whisper") {
         await whisper(interaction, w);
+    }
+    else if (name === "login") {
+        const outcome = await ownLoginCode(interaction.user.id, {
+            memberOf: (id) => w.upload.memberOf(id),
+            callSheet: w.callSheet,
+            membersUrl: w.config.sheets.members,
+        });
+        // the code itself never goes to the log
+        if (outcome.kind === "code")
+            w.log(`/login: new login code for ${outcome.member}.`);
+        if (outcome.kind === "failed")
+            w.log(`/login ${interaction.user.id}: ${outcome.error}`);
+        await interaction.editReply({ content: ownLoginCodeText(outcome), allowedMentions: NO_PINGS });
     }
     else if (name === "overlay") {
         const outcome = await overlayKey(interaction.user.id, interaction.options.getBoolean("off") ?? false, {
