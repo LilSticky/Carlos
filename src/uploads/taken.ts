@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import sharp, { type Metadata } from "sharp";
 
 /**
  * When a screenshot was taken, as the member's device showed time ("2026-12-02 19:46:22"): from the picture's
@@ -19,7 +19,7 @@ export function takenFromName(name: string): string | undefined {
 
 /** The earliest capture time the picture's metadata holds, or undefined. */
 export async function takenFromMetadata(bytes: Uint8Array): Promise<string | undefined> {
-  let meta: sharp.Metadata;
+  let meta: Metadata;
   try {
     meta = await sharp(bytes, { failOn: "none" }).metadata();
   } catch {
