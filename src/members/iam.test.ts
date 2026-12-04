@@ -17,6 +17,22 @@ describe("claimName", () => {
     expect(await claimName("1", "Alpha", d)).toEqual({ kind: "unchanged", member: "Alpha" });
   });
 
+  it("keeps a linked account on its name: switching is for officers", async () => {
+    const d = deps();
+    await claimName("1", "Alpha", d);
+    expect(await claimName("1", "Bravo", d)).toEqual({ kind: "locked", member: "Alpha" });
+    expect(d.links.memberOf("1")).toBe("Alpha");
+    expect(await assignName("1", "Bravo", d)).toEqual({ kind: "linked", member: "Bravo" });
+  });
+
+  it("lets an account pick a new name once its linked name has left the member list", async () => {
+    let names = ["Alpha", "Bravo"];
+    const d = deps({ names: async () => names });
+    await claimName("1", "Alpha", d);
+    names = ["Alpha2", "Bravo"];
+    expect(await claimName("1", "Alpha2", d)).toEqual({ kind: "linked", member: "Alpha2" });
+  });
+
   it("refuses a name that is not on the member list", async () => {
     expect(await claimName("1", " Charlie ", deps())).toEqual({ kind: "unknown", typed: "Charlie" });
   });

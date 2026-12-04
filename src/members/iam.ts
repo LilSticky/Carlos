@@ -27,15 +27,23 @@ export interface IamDeps {
 export type IamOutcome =
   | { readonly kind: "linked"; readonly member: string }
   | { readonly kind: "unchanged"; readonly member: string }
+  | { readonly kind: "locked"; readonly member: string }
   | { readonly kind: "unknown"; readonly typed: string }
   | { readonly kind: "taken"; readonly member: string }
   | { readonly kind: "failed"; readonly error: string };
 
-/** /iam: a member says which name on the member list is theirs. A name held by another account stays theirs. */
+/**
+ * /iam: a member says which name on the member list is theirs. A name held by another account stays theirs, and once
+ * linked an account keeps its name while that name is on the member list: only an officer moves or removes it
+ * (/lead link, the website's admin page).
+ */
 export async function claimName(discordId: string, typed: string, deps: IamDeps): Promise<IamOutcome> {
   const member = await lookUp(typed, deps);
   if (typeof member !== "string") return member;
-  if (deps.links.memberOf(discordId) === member) return { kind: "unchanged", member };
+  const current = deps.links.memberOf(discordId);
+  if (current === member) return { kind: "unchanged", member };
+  // a name that left the member list (renamed, or back after leaving) no longer holds the account
+  if (current && (await deps.names()).includes(current)) return { kind: "locked", member: current };
   if (deps.links.holderOf(member, discordId)) return { kind: "taken", member };
   deps.links.link(discordId, member, deps.now());
   await mirrorLink(discordId, member, deps);

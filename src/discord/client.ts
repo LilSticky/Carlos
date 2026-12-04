@@ -233,16 +233,17 @@ function discordNames(interaction: AutocompleteInteraction | ChatInputCommandInt
  */
 async function iamGuess(interaction: ChatInputCommandInteraction, w: Wiring): Promise<void> {
   const own = interaction.user.id;
-  const linked = w.iam.links.memberOf(own);
-  if (linked) {
-    await interaction.editReply(`${iamText({ kind: "unchanged", member: linked }, w.config.uploadChannelId)} Someone else? Pick the name with **/iam name:**.`);
-    return;
-  }
   let names: string[];
   try {
     names = await w.iam.names();
   } catch (e) {
     await interaction.editReply(e instanceof SheetError ? e.message : "Something went wrong. Please try again.");
+    return;
+  }
+  // as in claimName: a linked name on the member list stays, only an officer changes it
+  const linked = w.iam.links.memberOf(own);
+  if (linked && names.includes(linked)) {
+    await interaction.editReply(iamText({ kind: "locked", member: linked }, w.config.uploadChannelId));
     return;
   }
   const guesses = guessMembers(
