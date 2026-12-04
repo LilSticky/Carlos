@@ -37,12 +37,12 @@ import { findHelp, helpDetails, helpOverview } from "./help.js";
 import { exportText, iamText, linkText, loginCodeText, overlayText, queuedText, uploadText } from "./texts.js";
 import { loginCode } from "../members/login-code.js";
 import { overlayKey } from "../overlay/overlay.js";
-import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_RESULT } from "../siege/siege.js";
+import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_PART, SIEGE_RESULT } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard, type KvkDeps } from "./kvk-board.js";
 import { startDailyBoard, type DailyDeps } from "./daily-board.js";
 import { startQuestBoard, type QuestDeps } from "./quest-board.js";
 import { announce, HERE, noPing } from "./announce.js";
-import { siegeButton, siegeNow, siegeResultButton, siegeResultForm, siegeResultsNow, startSiegeBoard, type SiegeDeps } from "./siege-board.js";
+import { siegeButton, siegeNow, siegePartButton, siegeResultButton, siegeResultForm, siegeResultsNow, startSiegeBoard, type SiegeDeps } from "./siege-board.js";
 import {
   allianceEmbed,
   allianceNotFoundText,
@@ -161,6 +161,8 @@ export async function connect(w: Wiring): Promise<Client> {
       void kvkButton(interaction, w.kvk).catch((e: unknown) => w.log(`KvK answer failed: ${String(e)}`));
     } else if (interaction.isButton() && (interaction.customId.startsWith(SIEGE_BUTTON) || interaction.customId.startsWith(SIEGE_LEAVE)) && w.siege) {
       void siegeButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege sign-up failed: ${String(e)}`));
+    } else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_PART) && w.siege) {
+      void siegePartButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege part failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_RESULT) && w.siege) {
       void siegeResultButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege result form failed: ${String(e)}`));
     } else if (interaction.isModalSubmit() && interaction.customId.startsWith(SIEGE_FORM) && w.siege) {

@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   dueNow,
   inviteEmbed,
+  partText,
   planEmbeds,
+  publicPlanEmbed,
   planHelpers,
   readHeld,
   readJoin,
   readNext,
+  readPart,
   readPlan,
   readResult,
   readResults,
@@ -160,6 +163,40 @@ describe("texts", () => {
       expect(size).toBeLessThanOrEqual(6000);
     }
     expect(embeds[embeds.length - 1]!.footer).toBeDefined();
+  });
+
+  it("posts the plan without any orders or names: each member sees their own part privately", () => {
+    const e = publicPlanEmbed(plan!);
+    expect(e.title).toBe("Undead Siege - Stage 4: defense plan");
+    expect(e.description).toContain(`<t:${next.start.getTime() / 1000}:t>`);
+    expect(e.description).toContain("**34 of 40 waves** (26 without help)");
+    expect(e.description).toContain("Show my part");
+    expect(e.fields).toEqual([]);
+    const text = JSON.stringify(e);
+    for (const name of ["Ann", "Bo", "Cy", "Dee", "Squad"]) expect(text).not.toContain(name);
+  });
+
+  it("reads the part answer", () => {
+    const part = { run: "r", member: "Ann", plan: { attacked: true, why: "", alone: 6, withHelp: 14, reinforcedBy: ["Bo (Squad 2)"], sendTo: [{ squad: "Squad 2", target: "Cy", distance: 7 }] } };
+    expect(readPart(part)).toEqual(part);
+    expect(readPart({ run: "r", member: "Ann", plan: null })).toEqual({ run: "r", member: "Ann", plan: null });
+    expect(readPart({ run: "r" })).toBeUndefined();
+  });
+
+  it("tells a member only their own part", () => {
+    const row = { attacked: true, why: "", alone: 6, withHelp: 14, reinforcedBy: ["Bo (Squad 2)"], sendTo: [{ squad: "Squad 3", target: "Cy", distance: 7 }, { squad: "Squad 4", target: "Dee", distance: null }] };
+    expect(partText({ run: "r", member: "Ann", plan: row })).toBe(
+      "Your part, Ann:\n" +
+        "**Send** Squad 3 to Cy (7 tiles) · Squad 4 to Dee, before the first wave.\n" +
+        "**Your sanctuary**: 6 waves alone, 14 with help from Bo (Squad 2).",
+    );
+    expect(partText({ run: "r", member: "Ann", plan: { ...row, sendTo: [], reinforcedBy: [], withHelp: 6 } })).toBe(
+      "Your part, Ann:\n**Send** nothing: keep your squads home.\n**Your sanctuary**: 6 waves alone, nobody is planned to reinforce you.",
+    );
+    expect(partText({ run: "r", member: "Ann", plan: { attacked: false, why: "offline more than 72 h", alone: null, withHelp: null, reinforcedBy: [], sendTo: [] } })).toBe(
+      "Your part, Ann:\n**Send** nothing: keep your squads home.\n**Your sanctuary** is not in the plan (offline more than 72 h).",
+    );
+    expect(partText({ run: "r", member: "Ann", plan: null })).toBe("There is no defense plan for this Undead Siege yet.");
   });
 
   it("reads the join answer", () => {
