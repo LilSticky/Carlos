@@ -1,12 +1,20 @@
 import { SheetError } from "../sheet/sheet.js";
 import { findTypedMember } from "./members.js";
-/** /iam: a member says which name on the member list is theirs. A name held by another account stays theirs. */
+/**
+ * /iam: a member says which name on the member list is theirs. A name held by another account stays theirs, and once
+ * linked an account keeps its name while that name is on the member list: only an officer moves or removes it
+ * (/lead link, the website's admin page).
+ */
 export async function claimName(discordId, typed, deps) {
     const member = await lookUp(typed, deps);
     if (typeof member !== "string")
         return member;
-    if (deps.links.memberOf(discordId) === member)
+    const current = deps.links.memberOf(discordId);
+    if (current === member)
         return { kind: "unchanged", member };
+    // a name that left the member list (renamed, or back after leaving) no longer holds the account
+    if (current && (await deps.names()).includes(current))
+        return { kind: "locked", member: current };
     if (deps.links.holderOf(member, discordId))
         return { kind: "taken", member };
     deps.links.link(discordId, member, deps.now());

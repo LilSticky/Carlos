@@ -7,6 +7,8 @@ export function iamText(outcome, uploadChannelId) {
             return `You are already **${outcome.member}**.`;
         case "unknown":
             return `**${outcome.typed}** is not on the member list. Pick your name from the suggestions. Not on it? Ask an officer to add you first.`;
+        case "locked":
+            return `You are already **${outcome.member}**. Only an officer can change that: ask one, they fix it with /lead link.`;
         case "taken":
             return `**${outcome.member}** is already linked to another Discord account. If that is wrong, ask an officer: they can fix it with /lead link.`;
         case "failed":
