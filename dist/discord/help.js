@@ -1,4 +1,5 @@
 import { MEMBER_TEXTS, TEXTS } from "../exports/exports.js";
+import { websiteOf } from "../members/login-code.js";
 const ALSO_HELP = "Add **help: True** to any command to see how it works.";
 export const MEMBER_HELP = [
     {
@@ -165,6 +166,17 @@ export const LEAD_HELP = [
         examples: [["/lead link user: @Sam name: Sam", "@Sam is Sam on the member list from now on."]],
     },
     {
+        name: "lead key",
+        website: true,
+        summary: "A new login code for a member, to send by in-game mail",
+        details: "Makes a new login code for a member and shows it only to you, inside the in-game mail to send them. With the " +
+            "code they sign in on the alliance website without Discord; it also works as their overlay key. Any code or " +
+            "overlay key they had before stops working, so use it too when a member lost theirs. Carlos never shows the " +
+            "code again; make a new one if the mail went missing. The website's Admin, Access page lists who has a code " +
+            "and takes one away.",
+        examples: [["/lead key name: Sam", "Sam's new code, inside the mail to send Sam."]],
+    },
+    {
         name: "lead driver",
         sheet: "coachman",
         summary: "The driver reminder to send on",
@@ -237,7 +249,7 @@ export const LEAD_HELP = [
         ],
     },
 ];
-const offered = (e, sheets) => !e.sheet || Boolean(sheets[e.sheet]);
+const offered = (e, sheets) => (!e.sheet || Boolean(sheets[e.sheet])) && (!e.website || Boolean(websiteOf(sheets.members)));
 /** The member commands /help explains on this server. */
 export function memberHelp(sheets) {
     return MEMBER_HELP.filter((e) => offered(e, sheets));

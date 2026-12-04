@@ -71,6 +71,22 @@ export function uploadText(outcome, retry = false) {
                 : outcome.error;
     }
 }
+/**
+ * /lead key: the new login code, only to the officer, with the in-game mail to send on (the same mail the website's
+ * Admin, Access page gives).
+ */
+export function loginCodeText(outcome) {
+    if (outcome.kind === "failed")
+        return outcome.error;
+    return [
+        `New login code for **${outcome.member}**. Send them this in-game mail; only you see it here:`,
+        "```",
+        `Your login code for the alliance website: ${outcome.code}`,
+        `Open ${outcome.site}, choose "Sign in with a code" and type it in. Keep it to yourself.`,
+        "```",
+        `Any code or overlay key ${outcome.member} had before no longer works.`,
+    ].join("\n");
+}
 /** /overlay: the connect code is shown only here, only to the member. */
 export function overlayText(outcome) {
     switch (outcome.kind) {

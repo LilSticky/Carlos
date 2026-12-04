@@ -1,5 +1,6 @@
 import { PermissionFlagsBits, SlashCommandBuilder, SlashCommandSubcommandBuilder, } from "discord.js";
 import { FAQ_TEXTS, isTextKey, MEMBER_TEXTS, TEXTS } from "../exports/exports.js";
+import { websiteOf } from "../members/login-code.js";
 import { MAX_PICTURES } from "../uploads/upload.js";
 import { memberHelp } from "./help.js";
 /** The option every command and /lead subcommand has: its help instead of what it does. */
@@ -129,6 +130,12 @@ function leadCommand(sheets) {
         .setDescription("Set which member a Discord account is")
         .addUserOption((o) => o.setName("user").setDescription("The Discord account"))
         .addStringOption((o) => memberName(o, "The name on the alliance member list")));
+    if (websiteOf(sheets.members)) {
+        c.addSubcommand((s) => s
+            .setName("key")
+            .setDescription("A new login code for a member, to send them by in-game mail")
+            .addStringOption((o) => memberName(o, "The name on the alliance member list")));
+    }
     if (sheets.coachman) {
         c.addSubcommand((s) => s.setName("driver").setDescription("The driver reminder to send on"));
         c.addSubcommand((s) => s.setName("notice").setDescription("The nominee notice"));
@@ -169,6 +176,7 @@ const NEEDS = {
     "lead text": [["what"]],
     "lead post": [["what"]],
     "lead link": [["user"], ["name"]],
+    "lead key": [["name"]],
     "lead vote": [["which"]],
     "lead stats": [["name"]],
     "lead player": [["name"]],
