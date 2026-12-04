@@ -52,7 +52,7 @@ export async function showRanks(d) {
         for (const u of await d.sheet.uploadRanks(batch.map((w) => w.uploadId)))
             byId.set(u.uploadId, u);
     }
-    // one post can carry several uploads (Carlos groups the overlay's): it gets one reaction, the best rank of them,
+    // one post can carry several uploads (Carlos groups LAP Recorder's): it gets one reaction, the best rank of them,
     // once none of them is still waiting
     const byPost = new Map();
     for (const w of waits)

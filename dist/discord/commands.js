@@ -30,9 +30,9 @@ export const whisperCommand = (() => {
     }
     return withHelp(c);
 })();
-export const overlayCommand = withHelp(new SlashCommandBuilder()
-    .setName("overlay")
-    .setDescription("Your personal key for the overlay app: a button over the game that sends screenshots")
+export const recorderCommand = withHelp(new SlashCommandBuilder()
+    .setName("recorder")
+    .setDescription("Your personal key for LAP Recorder: a button over the game that sends screenshots")
     .setDMPermission(false)
     .addBooleanOption((o) => o.setName("off").setDescription("Turn your current key off instead of making a new one")));
 /** /login: your own login code for the alliance website, only to you (for the member you linked with /iam). */
@@ -208,7 +208,7 @@ function helpCommand(sheets) {
 }
 /** The commands for this alliance: the sheet commands only for the sheets Carlos has a link to. */
 export function buildCommands(sheets) {
-    const list = [iamCommand, whisperCommand, overlayCommand];
+    const list = [iamCommand, whisperCommand, recorderCommand];
     if (websiteOf(sheets.members))
         list.push(loginCommand);
     if (sheets.members)

@@ -84,7 +84,7 @@ export function loginCodeText(outcome) {
         `Your login code for the alliance website: ${outcome.code}`,
         `Open ${outcome.site}, type it in and choose "Sign in". Keep it to yourself.`,
         "```",
-        `Any code ${outcome.member} had before no longer works. Their overlay key stays.`,
+        `Any code ${outcome.member} had before no longer works. Their recorder key stays.`,
     ].join("\n");
 }
 /** /login: the member's own login code, only to them. */
@@ -97,7 +97,7 @@ export function ownLoginCodeText(outcome) {
                 outcome.code,
                 "```",
                 `Open ${outcome.site}, type it in and choose **Sign in**. The same code works on all your devices; keep it to yourself.`,
-                "Any code you had before no longer works, so the devices that used it ask for this one. Your overlay key stays.",
+                "Any code you had before no longer works, so the devices that used it ask for this one. Your recorder key stays.",
             ].join("\n");
         case "who":
             return "Who are you in the game? Tell Carlos once with **/iam**, then use **/login** again.";
@@ -105,23 +105,23 @@ export function ownLoginCodeText(outcome) {
             return outcome.error;
     }
 }
-/** /overlay: the connect code is shown only here, only to the member. */
-export function overlayText(outcome) {
+/** /recorder: the connect code is shown only here, only to the member. */
+export function recorderText(outcome) {
     switch (outcome.kind) {
         case "key":
             return [
-                `Your overlay key, **${outcome.member}**. Paste this whole code into the overlay app once (Connect):`,
+                `Your recorder key, **${outcome.member}**. Paste this whole code into LAP Recorder once (Connect):`,
                 "```",
                 outcome.code,
                 "```",
-                "Keep it to yourself: it sends screenshots under your name. Any key you had before no longer works. Lost your phone? Use **/overlay** with **off: True**.",
+                "Keep it to yourself: it sends screenshots under your name. Any key you had before no longer works. Lost your phone? Use **/recorder** with **off: True**.",
             ].join("\n");
         case "revoked":
             return outcome.had
-                ? `Your overlay key is off, **${outcome.member}**. Use **/overlay** for a new one.`
-                : `You had no overlay key, **${outcome.member}**. Use **/overlay** to get one.`;
+                ? `Your recorder key is off, **${outcome.member}**. Use **/recorder** for a new one.`
+                : `You had no recorder key, **${outcome.member}**. Use **/recorder** to get one.`;
         case "who":
-            return "Who are you in the game? Tell Carlos once with **/iam**, then use **/overlay** again.";
+            return "Who are you in the game? Tell Carlos once with **/iam**, then use **/recorder** again.";
         case "failed":
             return outcome.error;
     }

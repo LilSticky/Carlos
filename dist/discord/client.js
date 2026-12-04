@@ -14,9 +14,9 @@ import { pickPictures, sendUpload } from "../uploads/upload.js";
 import { attachmentsOf, RETRY_UPLOAD, retryRow, startUploadQueue } from "./upload-queue.js";
 import { buildCommands, faqText, leadText, WHISPER_OPTIONS, wantsHelp } from "./commands.js";
 import { findHelp, helpDetails, helpOverview } from "./help.js";
-import { exportText, iamText, linkText, loginCodeText, overlayText, ownLoginCodeText, queuedText, uploadText } from "./texts.js";
+import { exportText, iamText, linkText, loginCodeText, recorderText, ownLoginCodeText, queuedText, uploadText } from "./texts.js";
 import { loginCode, ownLoginCode } from "../members/login-code.js";
-import { overlayKey } from "../overlay/overlay.js";
+import { recorderKey } from "../recorder/recorder.js";
 import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_PART, SIEGE_RESULT } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard } from "./kvk-board.js";
 import { startDailyBoard } from "./daily-board.js";
@@ -29,7 +29,7 @@ import { syncGuide } from "./guide-forum.js";
 import { startScoresBoard } from "./scores-board.js";
 import { startShareBoard } from "./share-board.js";
 import { startRankWatch } from "./rank-watch.js";
-import { startOverlayWatch } from "./overlay-watch.js";
+import { startRecorderWatch } from "./recorder-watch.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 /** Littlegrayfoxy's /fuckoff: while Carlos sulks, Littlegrayfoxy's commands get a snub instead of an answer. */
 const sulk = new Sulk();
@@ -73,8 +73,8 @@ export async function connect(w) {
             startShareBoard(ready, w.shares);
         if (w.ranks)
             startRankWatch(ready, w.ranks);
-        if (w.overlayPosts)
-            startOverlayWatch(ready, w.overlayPosts);
+        if (w.recorderPosts)
+            startRecorderWatch(ready, w.recorderPosts);
     });
     client.on(Events.InteractionCreate, (interaction) => {
         if (interaction.guildId !== w.config.guildId)
@@ -204,8 +204,8 @@ async function fuckoff(interaction, w) {
         }
     }, SULK_MS).unref();
 }
-/** Commands whose answer only the asker sees: linking, private screenshots, overlay keys and leadership. */
-const PRIVATE_COMMANDS = new Set(["iam", "whisper", "overlay", "login", "player", "duel", "faq", "lead"]);
+/** Commands whose answer only the asker sees: linking, private screenshots, recorder keys and leadership. */
+const PRIVATE_COMMANDS = new Set(["iam", "whisper", "recorder", "login", "player", "duel", "faq", "lead"]);
 /**
  * Shows an error or refusal only to the asker. A public answer's placeholder is removed first, so the channel
  * never keeps a failed command.
@@ -256,17 +256,17 @@ async function command(interaction, w) {
             w.log(`/login ${interaction.user.id}: ${outcome.error}`);
         await interaction.editReply({ content: ownLoginCodeText(outcome), allowedMentions: NO_PINGS });
     }
-    else if (name === "overlay") {
-        const outcome = await overlayKey(interaction.user.id, interaction.options.getBoolean("off") ?? false, {
+    else if (name === "recorder") {
+        const outcome = await recorderKey(interaction.user.id, interaction.options.getBoolean("off") ?? false, {
             memberOf: (id) => w.upload.memberOf(id),
             callSheet: w.callSheet,
             membersUrl: w.config.sheets.members,
         });
         if (outcome.kind === "key" || outcome.kind === "revoked")
-            w.log(`/overlay ${outcome.kind} for ${outcome.member}.`);
+            w.log(`/recorder ${outcome.kind} for ${outcome.member}.`);
         if (outcome.kind === "failed")
-            w.log(`/overlay ${interaction.user.id}: ${outcome.error}`);
-        await interaction.editReply(overlayText(outcome));
+            w.log(`/recorder ${interaction.user.id}: ${outcome.error}`);
+        await interaction.editReply(recorderText(outcome));
     }
     else if (name === "farms") {
         await farms(interaction, w);

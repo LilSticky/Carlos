@@ -6,7 +6,7 @@ export const MEMBER_HELP = [
         name: "iam",
         summary: "Tell Carlos who you are in the game (once)",
         details: "Links your Discord account to your name on the alliance member list. Do it once: after that your screenshots go " +
-            "under your name, **/login** gives you your website code, **/overlay** can make your key and **/farms** knows " +
+            "under your name, **/login** gives you your website code, **/recorder** can make your key and **/farms** knows " +
             "who hit a farm. Pick your name from the suggestions while you type. Only you see the answer. Not on the list? Ask an officer to add you first.",
         examples: [
             ["/iam name: Sam", "You are Sam from now on."],
@@ -25,15 +25,15 @@ export const MEMBER_HELP = [
         ],
     },
     {
-        name: "overlay",
-        summary: "Your key for the overlay app (screenshots from the game)",
-        details: "The overlay app puts a button over the game that sends a screenshot straight to the officers; Carlos then " +
-            "posts it in the upload channel under your name, like your own posts. **/overlay** gives " +
+        name: "recorder",
+        summary: "Your key for LAP Recorder (screenshots from the game)",
+        details: "LAP Recorder puts a button over the game that sends a screenshot straight to the officers; Carlos then " +
+            "posts it in the upload channel under your name, like your own posts. **/recorder** gives " +
             "you your personal connect code: paste it into the app once. A new code turns your old one off. Only you see " +
             "it; keep it to yourself, because it sends screenshots under your name.",
         examples: [
-            ["/overlay", "Makes a new key for you."],
-            ["/overlay off: True", "Turns your key off, for example when you lost your phone."],
+            ["/recorder", "Makes a new key for you."],
+            ["/recorder off: True", "Turns your key off, for example when you lost your phone."],
         ],
     },
     {
@@ -43,7 +43,7 @@ export const MEMBER_HELP = [
         details: "Gives you your personal login code for the alliance website. Only you see it. Open the website, type the code " +
             "in and choose **Sign in**; the same code works on your phone and your computer. A new code turns your old one " +
             "off and signs out the devices that used it, so use it again when you lost your code or think someone else has " +
-            "it. Your overlay key stays as it is. Tell Carlos who you are with **/iam** first.",
+            "it. Your recorder key stays as it is. Tell Carlos who you are with **/iam** first.",
         examples: [["/login", "Shows your code, only to you."]],
     },
     {
@@ -182,7 +182,7 @@ export const LEAD_HELP = [
         summary: "A new login code for a member, to send by in-game mail",
         details: "Makes a new login code for a member and shows it only to you, inside the in-game mail to send them. With the " +
             "code they sign in on the alliance website; members with Discord get their own with **/login**, so this is for " +
-            "those without. Any code they had before stops working (their overlay key stays), so use it too when a member " +
+            "those without. Any code they had before stops working (their recorder key stays), so use it too when a member " +
             "lost theirs. Carlos never shows the " +
             "code again; make a new one if the mail went missing. The website's Admin, Access page lists who has a code " +
             "and takes one away.",
