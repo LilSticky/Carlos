@@ -4,6 +4,7 @@ import { CARD_MENU, cardMessage, fetchCard as fetchPlayerCard, isPlayerCardCompo
 import { suggestPeople } from "../cards/people.js";
 import { scheduleEmbed } from "../cards/schedule.js";
 import { readStats, statsEmbeds } from "../cards/stats.js";
+import { dropsEmbed, duelEmbeds, readDuelDrops, readDuelHighlights } from "../cards/duel.js";
 import { runExport, TEXTS, toMessages } from "../exports/exports.js";
 import { farmCard, farmOptions, farmsText, readFarmList, readHit, readRetrace, RESOURCES } from "../farms/farms.js";
 import { assignName, claimName } from "../members/iam.js";
@@ -200,7 +201,7 @@ async function fuckoff(interaction, w) {
     }, SULK_MS).unref();
 }
 /** Commands whose answer only the asker sees: linking, private screenshots, overlay keys and leadership. */
-const PRIVATE_COMMANDS = new Set(["iam", "whisper", "overlay", "player", "faq", "lead"]);
+const PRIVATE_COMMANDS = new Set(["iam", "whisper", "overlay", "player", "duel", "faq", "lead"]);
 /**
  * Shows an error or refusal only to the asker. A public answer's placeholder is removed first, so the channel
  * never keeps a failed command.
@@ -256,6 +257,9 @@ async function command(interaction, w) {
     else if (name === "player") {
         await player(interaction, w);
     }
+    else if (name === "duel") {
+        await duel(interaction, w);
+    }
     else if (name === "tracker") {
         await tracker(interaction, w);
     }
@@ -305,6 +309,9 @@ async function lead(interaction, w) {
     }
     else if (sub === "stats") {
         await stats(interaction, w);
+    }
+    else if (sub === "drops") {
+        await drops(interaction, w);
     }
     else if (sub === "player") {
         await showCard(interaction, interaction.options.getString("name", true).trim(), true, w);
@@ -619,6 +626,44 @@ async function updateTracker(interaction, w) {
     await interaction.editReply({ ...message, allowedMentions: NO_PINGS });
 }
 /** /lead stats: a member's full statistics as tables, seen only by the asker (lead() checked the rank). */
+/** /duel: the asker's own Alliance Duel figures and next steps, and who stands out; only to the asker. */
+async function duel(interaction, w) {
+    const member = w.upload.memberOf(interaction.user.id);
+    if (!member) {
+        await interaction.editReply("Carlos does not know who you are in the game yet. Tell him once with **/iam**, then try again.");
+        return;
+    }
+    const answer = await askDuel(interaction, w, "/duel", "highlights", { name: member }, readDuelHighlights);
+    if (answer)
+        await interaction.editReply({ embeds: duelEmbeds(answer), allowedMentions: NO_PINGS });
+}
+/** /lead drops: who scored fewer Alliance Duel points than the week before, for R4 and R5 only (lead checked it). */
+async function drops(interaction, w) {
+    const answer = await askDuel(interaction, w, "/lead drops", "performance", {}, readDuelDrops);
+    if (!answer)
+        return;
+    w.log(`/lead drops by ${interaction.user.id}.`);
+    await interaction.editReply({ embeds: [dropsEmbed(answer)], allowedMentions: NO_PINGS });
+}
+/** One read of the web-app's Alliance Duel door; a refusal or an unreadable answer is said to the asker. */
+async function askDuel(interaction, w, what, action, args, read) {
+    let raw;
+    try {
+        raw = await w.callSheet("duel", action, args);
+    }
+    catch (e) {
+        if (e instanceof SheetError && e.setup)
+            w.log(`${what}: ${e.message}`);
+        await interaction.editReply(e instanceof SheetError ? e.message : "Something went wrong. Please try again.");
+        return undefined;
+    }
+    const answer = read(raw);
+    if (!answer) {
+        w.log(`${what}: the web-app sent an answer Carlos cannot read.`);
+        await interaction.editReply("The web-app sent an answer Carlos cannot read.");
+    }
+    return answer;
+}
 async function stats(interaction, w) {
     const name = interaction.options.getString("name", true).trim();
     let raw;

@@ -39,6 +39,11 @@ export const playerCommand = withHelp(new SlashCommandBuilder()
     .setName("player")
     .setDescription("Your combat card, only to you: Might, readiness, squads, heroes, gear and what reports showed")
     .setDMPermission(false));
+/** /duel: your own Alliance Duel figures with next steps and who stands out, only to you. */
+export const duelCommand = withHelp(new SlashCommandBuilder()
+    .setName("duel")
+    .setDescription("Your Alliance Duel, only to you: your figures, your next steps and who stands out")
+    .setDMPermission(false));
 /** /tracker: a player from the Last Asylum Tracker by name, suggested from the sheets, with what the sheets know. */
 export const trackerCommand = withHelp(new SlashCommandBuilder()
     .setName("tracker")
@@ -128,6 +133,9 @@ function leadCommand(sheets) {
         c.addSubcommand((s) => s.setName("driver").setDescription("The driver reminder to send on"));
         c.addSubcommand((s) => s.setName("notice").setDescription("The nominee notice"));
     }
+    if (sheets.duel) {
+        c.addSubcommand((s) => s.setName("drops").setDescription("Who scored fewer Alliance Duel points than the week before"));
+    }
     if (sheets.siege) {
         c.addSubcommand((s) => s.setName("siege").setDescription("Make the Undead Siege defense plan now and post it here"));
         c.addSubcommand((s) => s.setName("siege-results").setDescription("Post the Report result card of the last Undead Siege here"));
@@ -192,6 +200,8 @@ export function buildCommands(sheets) {
         list.push(farmsCommand);
     if (sheets.stats)
         list.push(playerCommand);
+    if (sheets.duel)
+        list.push(duelCommand);
     if (sheets.members)
         list.push(trackerCommand, allianceCommand);
     if (sheets.coachman)
