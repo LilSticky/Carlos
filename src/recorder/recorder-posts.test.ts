@@ -23,7 +23,7 @@ function setup(uploads: RecorderUpload[]) {
   store.since(start); // Carlos started watching before these uploads
   const ranks = new RankStore(db);
   const asked: Date[] = [];
-  const posts: { text: string; pictures: number }[] = [];
+  const posts: { text: string; pictures: number; users?: readonly string[] }[] = [];
   let now = start;
   const deps = {
     sheet: {
@@ -36,8 +36,8 @@ function setup(uploads: RecorderUpload[]) {
     store,
     ranks,
     discordOf: (m: string) => (m === "Alpha" ? "111" : undefined),
-    post: async (text: string, pictures: readonly Uint8Array[]) => {
-      posts.push({ text, pictures: pictures.length });
+    post: async (text: string, pictures: readonly Uint8Array[], users: readonly string[]) => {
+      posts.push({ text, pictures: pictures.length, ...(users.length ? { users } : {}) });
       return { channelId: "upload", messageId: `m${posts.length}` };
     },
     now: () => now,
@@ -75,7 +75,7 @@ describe("postRecorderUploads", () => {
     expect(await postRecorderUploads(t.deps)).toBe(0);
     t.at(quietAfter(3));
     expect(await postRecorderUploads(t.deps)).toBe(1);
-    expect(t.posts).toEqual([{ text: "📷 <@111> sent 9 screenshots with LAP Recorder.", pictures: 9 }]);
+    expect(t.posts).toEqual([{ text: "📷 **Alpha** (<@111>) sent 9 screenshots with LAP Recorder.", pictures: 9, users: ["111"] }]);
     expect(t.ranks.waiting().map((w) => [w.uploadId, w.messageId])).toEqual([
       ["lap-pc-0001", "m1"],
       ["lap-pc-0002", "m1"],
@@ -124,7 +124,7 @@ describe("recorderPostText", () => {
   });
 
   it("says when the screenshots came from the website", () => {
-    expect(recorderPostText("Beta", 2, "222", "web")).toBe("📷 <@222> sent 2 screenshots on the website.");
+    expect(recorderPostText("Beta", 2, "222", "web")).toBe("📷 **Beta** (<@222>) sent 2 screenshots on the website.");
   });
 });
 

@@ -21,14 +21,22 @@ export interface RecorderPostDeps {
   readonly ranks?: RankStore;
   /** The member's Discord account, if linked (/iam). */
   readonly discordOf: (member: string) => string | undefined;
-  /** Posts the text with the pictures in the upload channel; returns the post's channel and message ID. */
-  readonly post: (text: string, pictures: readonly Uint8Array[]) => Promise<{ channelId: string; messageId: string }>;
+  /**
+   * Posts the text with the pictures in the upload channel; returns the post's channel and message ID. `users` are the
+   * Discord accounts the text mentions: shown as names, never pinged.
+   */
+  readonly post: (
+    text: string,
+    pictures: readonly Uint8Array[],
+    users: readonly string[],
+  ) => Promise<{ channelId: string; messageId: string }>;
   readonly now: () => Date;
 }
 
 /**
- * The line above the pictures: who sent how many, with LAP Recorder or on the website. A linked member is named, never
- * pinged.
+ * The line above the pictures: who sent how many, with LAP Recorder or on the website. The member's name always
+ * stands in bold, as Discord shows a mention it cannot resolve as "@unknown-user"; a linked account follows it as a
+ * mention, never pinged.
  */
 export function recorderPostText(
   member: string,
@@ -36,7 +44,7 @@ export function recorderPostText(
   discordId: string | undefined,
   via: RecorderUpload["via"] = "recorder",
 ): string {
-  const who = discordId ? `<@${discordId}>` : `**${member}**`;
+  const who = discordId ? `**${member}** (<@${discordId}>)` : `**${member}**`;
   const what = pictures === 1 ? "a screenshot" : `${pictures} screenshots`;
   return `📷 ${who} sent ${what} ${via === "web" ? "on the website" : "with LAP Recorder"}.`;
 }
@@ -87,7 +95,8 @@ export async function postRecorderUploads(d: RecorderPostDeps): Promise<number> 
     const jpegs: Uint8Array[] = [];
     for (const u of group) for (let i = 0; i < u.count; i++) jpegs.push(await d.sheet.recorderPicture(u.uploadId, i));
     const { member, via } = group[0]!;
-    const at = await d.post(recorderPostText(member, jpegs.length, d.discordOf(member), via), jpegs);
+    const discordId = d.discordOf(member);
+    const at = await d.post(recorderPostText(member, jpegs.length, discordId, via), jpegs, discordId ? [discordId] : []);
     for (const u of group) {
       d.store.add(u.uploadId, at.messageId, d.now());
       d.ranks?.add({ uploadId: u.uploadId, channelId: at.channelId, messageId: at.messageId, sentAt: d.now() });
