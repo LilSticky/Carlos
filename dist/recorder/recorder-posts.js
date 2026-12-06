@@ -10,11 +10,12 @@ export const RECORDER_QUIET_MS = 90_000;
 /** Posted IDs are kept this long; the sheet lists recorder uploads of the last two days only. */
 const KEEP_MS = 4 * 86_400_000;
 /**
- * The line above the pictures: who sent how many, with LAP Recorder or on the website. A linked member is named, never
- * pinged.
+ * The line above the pictures: who sent how many, with LAP Recorder or on the website. The member's name always
+ * stands in bold, as Discord shows a mention it cannot resolve as "@unknown-user"; a linked account follows it as a
+ * mention, never pinged.
  */
 export function recorderPostText(member, pictures, discordId, via = "recorder") {
-    const who = discordId ? `<@${discordId}>` : `**${member}**`;
+    const who = discordId ? `**${member}** (<@${discordId}>)` : `**${member}**`;
     const what = pictures === 1 ? "a screenshot" : `${pictures} screenshots`;
     return `📷 ${who} sent ${what} ${via === "web" ? "on the website" : "with LAP Recorder"}.`;
 }
@@ -66,7 +67,8 @@ export async function postRecorderUploads(d) {
             for (let i = 0; i < u.count; i++)
                 jpegs.push(await d.sheet.recorderPicture(u.uploadId, i));
         const { member, via } = group[0];
-        const at = await d.post(recorderPostText(member, jpegs.length, d.discordOf(member), via), jpegs);
+        const discordId = d.discordOf(member);
+        const at = await d.post(recorderPostText(member, jpegs.length, discordId, via), jpegs, discordId ? [discordId] : []);
         for (const u of group) {
             d.store.add(u.uploadId, at.messageId, d.now());
             d.ranks?.add({ uploadId: u.uploadId, channelId: at.channelId, messageId: at.messageId, sentAt: d.now() });

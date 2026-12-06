@@ -11,12 +11,16 @@ const TICK_MS = 2 * 60_000;
 export function startRecorderWatch(client, d) {
     let busy = false;
     const errors = watchLog(d.log, "Recorder uploads not posted");
-    const post = async (text, pictures) => {
+    const post = async (text, pictures, users) => {
         const channel = await client.channels.fetch(d.channelId);
         if (!channel?.isSendable())
             throw new Error(`Carlos cannot post in the upload channel ${d.channelId}.`);
         const files = pictures.map((p, i) => new AttachmentBuilder(Buffer.from(p), { name: `recorder-${i + 1}.jpg` }));
         const message = await channel.send({ content: text, files, allowedMentions: { parse: [] } });
+        // A mention sent without a ping carries no account with it, so Discord may show it as "@unknown-user". Editing it
+        // in with the account allowed resolves the name; an edit never pings. If the edit fails, the bold name stands.
+        if (users.length)
+            await message.edit({ content: text, allowedMentions: { users: [...users] } }).catch(() => undefined);
         return { channelId: message.channelId, messageId: message.id };
     };
     const tick = async () => {
