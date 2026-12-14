@@ -22,6 +22,8 @@ import { isKvkButton, kvkButton, startKvkBoard } from "./kvk-board.js";
 import { startDailyBoard } from "./daily-board.js";
 import { startQuestBoard } from "./quest-board.js";
 import { announce, HERE, noPing } from "./announce.js";
+import { elixirButton, startElixirBoard } from "./elixir-board.js";
+import { ELIXIR_TEAM_A, ELIXIR_TEAM_B, ELIXIR_WITHDRAW } from "../elixir/elixir.js";
 import { siegeButton, siegeNow, siegePartButton, siegeResultButton, siegeResultForm, siegeResultsNow, startSiegeBoard } from "./siege-board.js";
 import { allianceEmbed, allianceNotFoundText, ambiguousText, matchOptions, playerNotFoundText, readAllianceAnswer, readPlayerAnswer, rosterOptions, } from "../tracker/tracker.js";
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
@@ -63,6 +65,8 @@ export async function connect(w) {
             startSiegeBoard(ready, w.siege);
         if (w.kvk?.channelId)
             startKvkBoard(ready, w.kvk);
+        if (w.elixir?.channelId)
+            startElixirBoard(ready, w.elixir);
         if (w.daily?.channelId)
             startDailyBoard(ready, w.daily);
         if (w.quests?.channelId)
@@ -112,6 +116,9 @@ export async function connect(w) {
         }
         else if (interaction.isButton() && (interaction.customId.startsWith(SIEGE_BUTTON) || interaction.customId.startsWith(SIEGE_LEAVE)) && w.siege) {
             void siegeButton(interaction, w.siege).catch((e) => w.log(`Siege sign-up failed: ${String(e)}`));
+        }
+        else if (interaction.isButton() && [ELIXIR_TEAM_A, ELIXIR_TEAM_B, ELIXIR_WITHDRAW].some((p) => interaction.customId.startsWith(p)) && w.elixir) {
+            void elixirButton(interaction, w.elixir).catch((e) => w.log(`Elixir Scramble sign-up failed: ${String(e)}`));
         }
         else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_PART) && w.siege) {
             void siegePartButton(interaction, w.siege).catch((e) => w.log(`Siege part failed: ${String(e)}`));

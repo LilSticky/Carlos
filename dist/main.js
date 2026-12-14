@@ -12,6 +12,7 @@ import { GuideStore } from "./storage/guide-store.js";
 import { BoardStore } from "./storage/board-store.js";
 import { guidePosts } from "./guide/guide.js";
 import { loadPictures } from "./guide/pictures.js";
+import { ElixirStore } from "./storage/elixir-store.js";
 import { SiegeStore } from "./storage/siege-store.js";
 import { KvkStore } from "./storage/kvk-store.js";
 import { DailyStore } from "./storage/daily-store.js";
@@ -64,6 +65,18 @@ const quests = {
     store: new QuestStore(db),
     channelId: config.announceChannelId,
     uploadChannelId: config.uploadChannelId,
+    ...(config.sheets.elixir
+        ? {
+            elixir: {
+                callSheet,
+                store: new ElixirStore(db),
+                channelId: config.announceChannelId,
+                memberOf: (id) => links.memberOf(id),
+                now: () => new Date(),
+                log,
+            },
+        }
+        : {}),
     ...(config.sheets.kvk
         ? {
             kvkInviteLater: async (now) => {
