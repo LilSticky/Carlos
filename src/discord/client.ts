@@ -42,6 +42,8 @@ import { isKvkButton, kvkButton, startKvkBoard, type KvkDeps } from "./kvk-board
 import { startDailyBoard, type DailyDeps } from "./daily-board.js";
 import { startQuestBoard, type QuestDeps } from "./quest-board.js";
 import { announce, HERE, noPing } from "./announce.js";
+import { elixirButton, startElixirBoard, type ElixirDeps } from "./elixir-board.js";
+import { ELIXIR_TEAM_A, ELIXIR_TEAM_B, ELIXIR_WITHDRAW } from "../elixir/elixir.js";
 import { siegeButton, siegeNow, siegePartButton, siegeResultButton, siegeResultForm, siegeResultsNow, startSiegeBoard, type SiegeDeps } from "./siege-board.js";
 import {
   allianceEmbed,
@@ -84,6 +86,8 @@ export interface Wiring {
   readonly isOfficer: (discordId: string) => Promise<boolean>;
   /** The Undead Siege: invitation, Participate and Stay out, plan; only with SIEGE_URL. */
   readonly siege?: SiegeDeps;
+  /** The Elixir Scramble sign-up card: Team A, Team B, Withdraw; only with the web-app's elixir door. */
+  readonly elixir?: ElixirDeps;
   /** The KvK vote card and the KvK Readiness card; only with KVK_URL. */
   readonly kvk?: KvkDeps;
   /** The daily caravan message in the announcement channel. */
@@ -132,6 +136,7 @@ export async function connect(w: Wiring): Promise<Client> {
     // the boards post by themselves in the announcement channel (ANNOUNCE_CHANNEL_ID)
     if (w.siege?.channelId) startSiegeBoard(ready, w.siege);
     if (w.kvk?.channelId) startKvkBoard(ready, w.kvk);
+    if (w.elixir?.channelId) startElixirBoard(ready, w.elixir);
     if (w.daily?.channelId) startDailyBoard(ready, w.daily);
     if (w.quests?.channelId) startQuestBoard(ready, w.quests);
     if (w.guide) void syncGuide(ready, w.guide).catch((e: unknown) => w.log(`Guide forum not updated: ${String(e)}`));
@@ -164,6 +169,8 @@ export async function connect(w: Wiring): Promise<Client> {
       void kvkButton(interaction, w.kvk).catch((e: unknown) => w.log(`KvK answer failed: ${String(e)}`));
     } else if (interaction.isButton() && (interaction.customId.startsWith(SIEGE_BUTTON) || interaction.customId.startsWith(SIEGE_LEAVE)) && w.siege) {
       void siegeButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege sign-up failed: ${String(e)}`));
+    } else if (interaction.isButton() && [ELIXIR_TEAM_A, ELIXIR_TEAM_B, ELIXIR_WITHDRAW].some((p) => interaction.customId.startsWith(p)) && w.elixir) {
+      void elixirButton(interaction, w.elixir).catch((e: unknown) => w.log(`Elixir Scramble sign-up failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_PART) && w.siege) {
       void siegePartButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege part failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_RESULT) && w.siege) {
