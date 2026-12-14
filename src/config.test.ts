@@ -42,12 +42,20 @@ describe("readConfig", () => {
     expect(readConfig({ ...good, MEMBERS_URL: "https://alliance.example.org/door/members", DUEL_URL: own }).sheets.duel).toBe(own);
   });
 
+  it("finds the Elixir Scramble door next to the members door, which only the web-app has", () => {
+    expect(readConfig(good).sheets.elixir).toBeUndefined();
+    expect(readConfig({ ...good, MEMBERS_URL: "https://alliance.example.org/door/members" }).sheets.elixir).toBe("https://alliance.example.org/door/elixir");
+    const own = "https://other.example.org/door/elixir";
+    expect(readConfig({ ...good, MEMBERS_URL: "https://alliance.example.org/door/members", ELIXIR_URL: own }).sheets.elixir).toBe(own);
+  });
+
   it("takes the web-app's door of an area after the switch-over", () => {
     const door = "https://alliance.example.org/door/members";
     expect(readConfig({ ...good, MEMBERS_URL: door, KVK_URL: "https://alliance.example.org/door/kvk" }).sheets).toEqual({
       members: door,
       kvk: "https://alliance.example.org/door/kvk",
       duel: "https://alliance.example.org/door/duel",
+      elixir: "https://alliance.example.org/door/elixir",
     });
     expect(() => readConfig({ ...good, MEMBERS_URL: "http://alliance.example.org/door/members" })).toThrow(/MEMBERS_URL/);
     expect(() => readConfig({ ...good, MEMBERS_URL: "https://alliance.example.org/members" })).toThrow(/MEMBERS_URL/);
