@@ -37,14 +37,14 @@ import { findHelp, helpDetails, helpOverview } from "./help.js";
 import { exportText, iamText, linkText, loginCodeText, recorderText, ownLoginCodeText, queuedText, uploadText } from "./texts.js";
 import { loginCode, ownLoginCode } from "../members/login-code.js";
 import { recorderKey } from "../recorder/recorder.js";
-import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_PART, SIEGE_RESULT } from "../siege/siege.js";
+import { isOldSiegeButton } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard, type KvkDeps } from "./kvk-board.js";
 import { startDailyBoard, type DailyDeps } from "./daily-board.js";
 import { startQuestBoard, type QuestDeps } from "./quest-board.js";
 import { announce, HERE, noPing } from "./announce.js";
 import { elixirButton, startElixirBoard, type ElixirDeps } from "./elixir-board.js";
 import { ELIXIR_TEAM_A, ELIXIR_TEAM_B, ELIXIR_WITHDRAW } from "../elixir/elixir.js";
-import { siegeButton, siegeNow, siegePartButton, siegeResultButton, siegeResultForm, siegeResultsNow, startSiegeBoard, type SiegeDeps } from "./siege-board.js";
+import { oldSiegeButton, startSiegeBoard, type SiegeDeps } from "./siege-board.js";
 import {
   allianceEmbed,
   allianceNotFoundText,
@@ -84,7 +84,7 @@ export interface Wiring {
   readonly callSheet: CallSheet;
   /** True when the Discord account is linked to an R4 or R5 of the member list. */
   readonly isOfficer: (discordId: string) => Promise<boolean>;
-  /** The Undead Siege: invitation, Participate and Stay out, plan; only with SIEGE_URL. */
+  /** The Undead Siege: the link to the help list; only with SIEGE_URL. */
   readonly siege?: SiegeDeps;
   /** The Elixir Scramble sign-up card: Team A, Team B, Withdraw; only with the web-app's elixir door. */
   readonly elixir?: ElixirDeps;
@@ -167,16 +167,10 @@ export async function connect(w: Wiring): Promise<Client> {
       void retrace(interaction, w).catch((e: unknown) => w.log(`Retrace failed: ${String(e)}`));
     } else if (interaction.isButton() && isKvkButton(interaction.customId) && w.kvk) {
       void kvkButton(interaction, w.kvk).catch((e: unknown) => w.log(`KvK answer failed: ${String(e)}`));
-    } else if (interaction.isButton() && (interaction.customId.startsWith(SIEGE_BUTTON) || interaction.customId.startsWith(SIEGE_LEAVE)) && w.siege) {
-      void siegeButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege sign-up failed: ${String(e)}`));
+    } else if ((interaction.isButton() || interaction.isModalSubmit()) && isOldSiegeButton(interaction.customId) && w.siege) {
+      void oldSiegeButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege button failed: ${String(e)}`));
     } else if (interaction.isButton() && [ELIXIR_TEAM_A, ELIXIR_TEAM_B, ELIXIR_WITHDRAW].some((p) => interaction.customId.startsWith(p)) && w.elixir) {
       void elixirButton(interaction, w.elixir).catch((e: unknown) => w.log(`Elixir Scramble sign-up failed: ${String(e)}`));
-    } else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_PART) && w.siege) {
-      void siegePartButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege part failed: ${String(e)}`));
-    } else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_RESULT) && w.siege) {
-      void siegeResultButton(interaction, w.siege).catch((e: unknown) => w.log(`Siege result form failed: ${String(e)}`));
-    } else if (interaction.isModalSubmit() && interaction.customId.startsWith(SIEGE_FORM) && w.siege) {
-      void siegeResultForm(interaction, w.siege).catch((e: unknown) => w.log(`Siege result failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(IAM_GUESS)) {
       void iamGuessButton(interaction, w).catch((e: unknown) => w.log(`/iam guess failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(RETRY_UPLOAD)) {
@@ -452,10 +446,6 @@ async function lead(interaction: ChatInputCommandInteraction, w: Wiring): Promis
     await drops(interaction, w);
   } else if (sub === "player") {
     await showCard(interaction, interaction.options.getString("name", true).trim(), true, w);
-  } else if (sub === "siege" && w.siege) {
-    await siegeNow(interaction, w.siege);
-  } else if (sub === "siege-results" && w.siege) {
-    await siegeResultsNow(interaction, w.siege);
   } else {
     const text = leadText(sub, interaction.options.getString("what") ?? interaction.options.getString("which"));
     if (!text) {

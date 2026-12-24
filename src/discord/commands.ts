@@ -216,10 +216,6 @@ function leadCommand(sheets: Sheets): CommandBuilder {
   if (sheets.duel) {
     c.addSubcommand((s) => s.setName("drops").setDescription("Who scored fewer Alliance Duel points than the week before"));
   }
-  if (sheets.siege) {
-    c.addSubcommand((s) => s.setName("siege").setDescription("Make the Undead Siege defense plan now and post it here"));
-    c.addSubcommand((s) => s.setName("siege-results").setDescription("Post the Report result card of the last Undead Siege here"));
-  }
   if (sheets.stats) {
     c.addSubcommand((s) =>
       s

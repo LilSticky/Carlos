@@ -18,8 +18,8 @@ export interface Config {
   /** The /exec links of the sheets whose Bot.js Carlos may ask; a sheet without a link has no commands. */
   readonly sheets: Readonly<Partial<Record<SheetKey, string>> & { members: string }>;
   /**
-   * The announcement channel: invitation cards (Undead Siege, KvK vote), event announcements from /lead post and
-   * the follow-ups (siege plan, KvK Readiness card). Invitations and announcements tag @here there.
+   * The announcement channel: invitation cards (KvK vote), the Undead Siege help list, event announcements from /lead post and
+   * the follow-ups (KvK Readiness card). Invitations and announcements tag @here there.
    */
   readonly announceChannelId: string;
   /** The logs channel: every log line and every command, button and upload, for the officers to follow. */

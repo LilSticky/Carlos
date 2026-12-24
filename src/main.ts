@@ -124,14 +124,13 @@ const client = await connect({
   uploadQueue: new UploadQueueStore(db),
   callSheet,
   isOfficer: officerOfId,
-  ...(config.sheets.siege
+  ...(config.sheets.siege && webOrigin(config.sheets.siege)
     ? {
         siege: {
           callSheet,
           store: new SiegeStore(db),
           channelId: config.announceChannelId,
-          memberOf: (id: string) => links.memberOf(id),
-          discordOf: (member: string) => links.holderOf(member, ""),
+          origin: webOrigin(config.sheets.siege)!,
           now: () => new Date(),
           log,
         },
