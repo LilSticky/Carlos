@@ -17,14 +17,14 @@ import { findHelp, helpDetails, helpOverview } from "./help.js";
 import { exportText, iamText, linkText, loginCodeText, recorderText, ownLoginCodeText, queuedText, uploadText } from "./texts.js";
 import { loginCode, ownLoginCode } from "../members/login-code.js";
 import { recorderKey } from "../recorder/recorder.js";
-import { SIEGE_BUTTON, SIEGE_FORM, SIEGE_LEAVE, SIEGE_PART, SIEGE_RESULT } from "../siege/siege.js";
+import { isOldSiegeButton } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard } from "./kvk-board.js";
 import { startDailyBoard } from "./daily-board.js";
 import { startQuestBoard } from "./quest-board.js";
 import { announce, HERE, noPing } from "./announce.js";
 import { elixirButton, startElixirBoard } from "./elixir-board.js";
 import { ELIXIR_TEAM_A, ELIXIR_TEAM_B, ELIXIR_WITHDRAW } from "../elixir/elixir.js";
-import { siegeButton, siegeNow, siegePartButton, siegeResultButton, siegeResultForm, siegeResultsNow, startSiegeBoard } from "./siege-board.js";
+import { oldSiegeButton, startSiegeBoard } from "./siege-board.js";
 import { allianceEmbed, allianceNotFoundText, ambiguousText, matchOptions, playerNotFoundText, readAllianceAnswer, readPlayerAnswer, rosterOptions, } from "../tracker/tracker.js";
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
 import { syncGuide } from "./guide-forum.js";
@@ -114,20 +114,11 @@ export async function connect(w) {
         else if (interaction.isButton() && isKvkButton(interaction.customId) && w.kvk) {
             void kvkButton(interaction, w.kvk).catch((e) => w.log(`KvK answer failed: ${String(e)}`));
         }
-        else if (interaction.isButton() && (interaction.customId.startsWith(SIEGE_BUTTON) || interaction.customId.startsWith(SIEGE_LEAVE)) && w.siege) {
-            void siegeButton(interaction, w.siege).catch((e) => w.log(`Siege sign-up failed: ${String(e)}`));
+        else if ((interaction.isButton() || interaction.isModalSubmit()) && isOldSiegeButton(interaction.customId) && w.siege) {
+            void oldSiegeButton(interaction, w.siege).catch((e) => w.log(`Siege button failed: ${String(e)}`));
         }
         else if (interaction.isButton() && [ELIXIR_TEAM_A, ELIXIR_TEAM_B, ELIXIR_WITHDRAW].some((p) => interaction.customId.startsWith(p)) && w.elixir) {
             void elixirButton(interaction, w.elixir).catch((e) => w.log(`Elixir Scramble sign-up failed: ${String(e)}`));
-        }
-        else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_PART) && w.siege) {
-            void siegePartButton(interaction, w.siege).catch((e) => w.log(`Siege part failed: ${String(e)}`));
-        }
-        else if (interaction.isButton() && interaction.customId.startsWith(SIEGE_RESULT) && w.siege) {
-            void siegeResultButton(interaction, w.siege).catch((e) => w.log(`Siege result form failed: ${String(e)}`));
-        }
-        else if (interaction.isModalSubmit() && interaction.customId.startsWith(SIEGE_FORM) && w.siege) {
-            void siegeResultForm(interaction, w.siege).catch((e) => w.log(`Siege result failed: ${String(e)}`));
         }
         else if (interaction.isButton() && interaction.customId.startsWith(IAM_GUESS)) {
             void iamGuessButton(interaction, w).catch((e) => w.log(`/iam guess failed: ${String(e)}`));
@@ -419,12 +410,6 @@ async function lead(interaction, w) {
     }
     else if (sub === "player") {
         await showCard(interaction, interaction.options.getString("name", true).trim(), true, w);
-    }
-    else if (sub === "siege" && w.siege) {
-        await siegeNow(interaction, w.siege);
-    }
-    else if (sub === "siege-results" && w.siege) {
-        await siegeResultsNow(interaction, w.siege);
     }
     else {
         const text = leadText(sub, interaction.options.getString("what") ?? interaction.options.getString("which"));

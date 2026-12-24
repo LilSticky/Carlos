@@ -1,8 +1,9 @@
-/** What Carlos posted for each Undead Siege, so a restart neither posts twice nor loses the invitation to update. */
+/** The Undead Sieges whose link Carlos posted, so a restart posts nothing twice. */
 export class SiegeStore {
     db;
     constructor(db) {
         this.db = db;
+        // from the time of the sign-up: plan_posted_at now says when the link was posted (or was not needed)
         db.exec(`
       CREATE TABLE IF NOT EXISTS siege_posts (
         run               TEXT PRIMARY KEY,
@@ -11,40 +12,16 @@ export class SiegeStore {
         plan_posted_at    TEXT
       ) STRICT;
     `);
-        // added later: a database from before has no such column yet
-        const columns = db.prepare("PRAGMA table_info(siege_posts)").all();
-        if (!columns.some((c) => c.name === "result_posted_at"))
-            db.exec("ALTER TABLE siege_posts ADD COLUMN result_posted_at TEXT");
     }
-    posts(run) {
-        const row = this.db
-            .prepare("SELECT channel_id, invite_message_id, plan_posted_at, result_posted_at FROM siege_posts WHERE run = ?")
-            .get(run);
-        return {
-            channelId: row?.channel_id ?? null,
-            inviteMessageId: row?.invite_message_id ?? null,
-            planPosted: !!row?.plan_posted_at,
-            resultPosted: !!row?.result_posted_at,
-        };
+    posted(run) {
+        return !!this.db.prepare("SELECT 1 FROM siege_posts WHERE run = ? AND plan_posted_at IS NOT NULL").get(run);
     }
-    /** The result card of a siege is out (posted by the board, or by an officer with /lead siege-results). */
-    resultAsked(run, channelId, at) {
+    /** Siege `run` is dealt with; `messageId` null when nothing was posted. */
+    keep(run, channelId, messageId, at) {
         this.db
-            .prepare(`INSERT INTO siege_posts (run, channel_id, result_posted_at) VALUES (?, ?, ?)
-         ON CONFLICT (run) DO UPDATE SET result_posted_at = excluded.result_posted_at`)
-            .run(run, channelId, at.toISOString());
-    }
-    invited(run, channelId, messageId) {
-        this.db
-            .prepare(`INSERT INTO siege_posts (run, channel_id, invite_message_id) VALUES (?, ?, ?)
-         ON CONFLICT (run) DO UPDATE SET channel_id = excluded.channel_id, invite_message_id = excluded.invite_message_id`)
-            .run(run, channelId, messageId);
-    }
-    planned(run, channelId, at) {
-        this.db
-            .prepare(`INSERT INTO siege_posts (run, channel_id, plan_posted_at) VALUES (?, ?, ?)
+            .prepare(`INSERT INTO siege_posts (run, channel_id, invite_message_id, plan_posted_at) VALUES (?, ?, ?, ?)
          ON CONFLICT (run) DO UPDATE SET plan_posted_at = excluded.plan_posted_at`)
-            .run(run, channelId, at.toISOString());
+            .run(run, channelId, messageId, at.toISOString());
     }
 }
 //# sourceMappingURL=siege-store.js.map
