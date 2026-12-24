@@ -62,12 +62,9 @@ Every sheet has its own web app, and Carlos sends `{ secret, action, ... }` to i
   the farms;
 - `Bot.js` with its `BotActions.js` in Coachman Express, Event Calendar, KvK Planning and Alliance
   Statistics (`COACHMAN_URL`, `EVENTS_URL`, `KVK_URL`, `STATS_URL`) for search and exports. A sheet without a link has no commands.
-- `Bot.js` in the Undead Siege sheet (`SIEGE_URL`): Carlos posts the invitation with its Participate and Stay
-  out buttons before each siege of the Event Calendar, signs up (or off) whoever presses them (their `/iam` name)
-  and posts the defense plan before the start, mentioning the members who send squads. `/lead siege` makes and
-  posts the plan at any time. 45 minutes after the start Carlos posts a result card: its Report result button opens
-  a form for the last wave the member's sanctuary held and who they reinforced, stored in the sheet's Results tab
-  (actions `results`, `result`). `/lead siege-results` posts that card at any time.
+- Undead Siege (the web-app's `/door/siege`, `SIEGE_URL`, action `help`): when the help list of a siege opens, shortly
+  before the start, Carlos posts its link in the announcement channel with `@here`, and says how many members need a
+  squad. When everyone holds alone, Carlos posts nothing. Buttons of older posts answer with the link.
 - Elixir Scramble (the web-app's `/door/elixir`, found next to the members door; `ELIXIR_URL` overrides it; actions
   `next`, `wish`): once the week's sign-up opens, Carlos posts the sign-up card with Team A, Team B and Withdraw and
   each team's match time. A press is the pressing member's wish (their `/iam` name), the same one as on the website;

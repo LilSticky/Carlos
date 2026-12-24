@@ -31,7 +31,7 @@ describe("help", () => {
     expect(helpOverview(all, false).fields?.map((f) => f.name)).toEqual(["Commands"]);
     const officer = helpOverview(all, true);
     expect(officer.fields?.map((f) => f.name)).toEqual(["Commands", "Officers (R4 and R5)"]);
-    expect(officer.fields?.[1]?.value).toContain("/lead siege");
+    expect(officer.fields?.[1]?.value).toContain("/lead vote");
     for (const f of officer.fields ?? []) expect(f.value.length).toBeLessThanOrEqual(1024);
   });
 
