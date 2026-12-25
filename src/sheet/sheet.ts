@@ -44,7 +44,7 @@ export interface PictureToSend {
   readonly index: number;
   readonly count: number;
   readonly jpeg: Uint8Array;
-  /** When the screenshot was taken, as the device showed time ("2026-12-02 19:46:22"), when known. */
+  /** When the screenshot was taken, as the device showed time ("2026-12-02 19:46:22", with "+01:00" or "Z" behind it when the picture tells), when known. */
   readonly taken?: string;
 }
 
