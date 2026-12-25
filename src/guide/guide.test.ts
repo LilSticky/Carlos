@@ -18,12 +18,6 @@ const few: GuideContext = { sheets: { members: url }, uploadChannelId: "11111111
 const text = (ctx: GuideContext) => guidePosts(ctx).flatMap((p) => p.parts.map((x) => x.text)).join("\n");
 
 describe("guide posts", () => {
-  it("explain Squad advice only when Carlos talks to the web-app", () => {
-    const web: GuideContext = { ...few, sheets: { members: "https://example.test/door/members" } };
-    expect(text(web)).toContain("## Squad advice");
-    expect(text(few)).not.toContain("## Squad advice");
-  });
-
   it("fit Discord's limits and have unique keys", () => {
     for (const ctx of [all, few]) {
       const posts = guidePosts(ctx);
@@ -53,9 +47,13 @@ describe("guide posts", () => {
   it("show every screenshot kind with a place for its example pictures", () => {
     const parts = guidePosts(all).flatMap((p) => p.parts);
     for (const k of SCREENSHOT_KINDS) {
-      const want = k.tabs ? k.tabs.map((_, i) => `${k.key}-${i + 1}`) : [k.key];
-      expect(parts.filter((p) => p.image?.split("-")[0] === k.key).map((p) => p.image)).toEqual(want);
+      expect(parts.filter((p) => p.image === k.key)).toHaveLength(1);
     }
+  });
+
+  it("ask only for the screens the web-app still reads", () => {
+    expect(SCREENSHOT_KINDS.map((k) => k.key)).toEqual(["hero", "raven", "research", "curio", "honor", "scout"]);
+    expect(text(all)).not.toMatch(/intel points|scoreboard|intel quest|squad advice|event lineups/i);
   });
 
   it("never explain officer commands", () => {
@@ -77,25 +75,25 @@ describe("pack", () => {
 describe("fingerprint and pictures", () => {
   it("changes with the text and with a picture", () => {
     const dir = mkdtempSync(join(tmpdir(), "guide-"));
-    writeFileSync(join(dir, "squads.png"), "one");
-    writeFileSync(join(dir, "battle-2.png"), "b2");
-    writeFileSync(join(dir, "battle-1.jpg"), "b1");
+    writeFileSync(join(dir, "hero.png"), "one");
+    writeFileSync(join(dir, "raven-2.png"), "b2");
+    writeFileSync(join(dir, "raven-1.jpg"), "b1");
     writeFileSync(join(dir, "README.md"), "not a picture");
     const pics = loadPictures(dir);
-    expect(pics("battle").map((p) => p.name)).toEqual(["battle-1.jpg", "battle-2.png"]);
+    expect(pics("raven").map((p) => p.name)).toEqual(["raven-1.jpg", "raven-2.png"]);
     expect(pics("scout")).toEqual([]);
-    expect(pics("battle-2").map((p) => p.name)).toEqual(["battle-2.png"]);
+    expect(pics("raven-2").map((p) => p.name)).toEqual(["raven-2.png"]);
 
     const post = guidePosts(all).find((p) => p.key === "send")!;
     const before = fingerprint(post, pics);
     expect(fingerprint(post, pics)).toBe(before);
-    writeFileSync(join(dir, "squads.png"), "two");
+    writeFileSync(join(dir, "hero.png"), "two");
     expect(fingerprint(post, loadPictures(dir))).not.toBe(before);
     expect(fingerprint({ ...post, title: "Other" }, pics)).not.toBe(before);
   });
 
   it("treats a missing folder as no pictures", () => {
-    expect(loadPictures(join(tmpdir(), "no-such-guide-folder"))("squads")).toEqual([]);
+    expect(loadPictures(join(tmpdir(), "no-such-guide-folder"))("hero")).toEqual([]);
   });
 });
 

@@ -49,10 +49,7 @@ const screenshotSquad = z.object({
   heroes: z.array(z.object({ hero: z.string(), level: num, stars: num })).catch([]),
 });
 
-/**
- * A row of the vault's Squad Roster (Rosters.js of Alliance Members: a usual squad, an upgrade of one or an
- * older lineup) or of its Top Setups (a lineup that did best for one purpose), same columns.
- */
+/** A row of the vault's Squad Roster: a usual squad, an upgrade of one or an older lineup. */
 const rosterRow = z.object({
   group: z.string(),
   setup: z.string(),
@@ -107,33 +104,6 @@ const ravenInfo = z.object({
   seen: str,
 });
 
-/** What to field against today's Demon King Blight (web-app intel/king.ts KingAdvice). */
-const demonKing = z.object({
-  day: z.string().catch(""),
-  nextDay: z.boolean().catch(false),
-  form: z.string().catch(""),
-  counter: z.string().catch(""),
-  lineup: z
-    .array(z.object({ hero: z.string(), faction: str, might: num, mightUnknown: z.boolean().catch(false), front: z.boolean().catch(false), why: str }))
-    .catch([]),
-  from: z.string().catch(""),
-  bonus: num,
-  counterHeroes: num,
-  estimate: z.number().nullable().catch(null),
-  estimateHits: num,
-  best: z.object({ damage: z.number(), day: z.string().catch(""), heroes: z.array(z.string()).catch([]) }).nullable().catch(null),
-  bestToday: z.number().nullable().catch(null),
-  thresholds: z
-    .object({
-      best: z.number().catch(0), reached: z.number().catch(0), of: z.number().catch(0), next: z.number().nullable().catch(null),
-      gap: z.number().nullable().catch(null), until: z.string().catch(""), daysLeft: z.number().catch(0),
-    })
-    .nullable()
-    .catch(null),
-  tips: z.array(z.string()).catch([]),
-});
-export type CardDemonKing = z.infer<typeof demonKing>;
-
 const player = z.object({
   name: z.string(),
   member: z.boolean().catch(false),
@@ -187,12 +157,10 @@ const player = z.object({
       squads: z.array(squad).catch([]),
       arena: z.object({ rank: num, points: num, tier: str, seen: str }).optional().catch(undefined),
       roster: z.array(rosterRow).catch([]),
-      setups: z.array(rosterRow).catch([]),
       heroes: z.array(knownHero).catch([]),
       ravenInfo: ravenInfo.optional().catch(undefined),
       techTrees: z.array(z.object({ tree: z.string(), percent: z.number(), seen: str })).catch([]),
       gear: z.array(gearPiece).catch([]),
-      demonKing: demonKing.nullable().optional().catch(undefined),
     })
     .optional()
     .catch(undefined),
@@ -240,12 +208,11 @@ export function gearText(gear: string | undefined, quality: string | undefined):
 }
 
 /** The pages of a player card: the overview first, the others behind a button each. */
-export const CARD_PAGES = ["overview", "squads", "lineups", "gear", "skills", "tech", "raven", "gearPvp", "gearPve", "skills2", "skills3", "skills4"] as const;
+export const CARD_PAGES = ["overview", "squads", "gear", "skills", "tech", "raven", "gearPvp", "gearPve", "skills2", "skills3", "skills4"] as const;
 export type CardPage = (typeof CARD_PAGES)[number];
 export const PAGE_LABELS: Record<CardPage, string> = {
   overview: "Overview",
   squads: "Squads",
-  lineups: "Event Lineups",
   gear: "Gear",
   tech: "Tech",
   raven: "Raven",
@@ -363,33 +330,8 @@ export function factionBonusText(s: z.infer<typeof squad>): string | undefined {
   return `${pct} · ${s.factionMix}${might}`;
 }
 
-/** What a setup is ranked by, and its number: soldiers lost (fewer is better), damage or power of one kind. */
-function rosterScore(r: CardRosterRow): { kind: string; n: number | undefined; lower: boolean } {
-  if (/bait|fewest/i.test(r.setup)) return { kind: "losses", n: r.losses, lower: true };
-  if (r.group === "Demon King" || /damage/i.test(r.setup) || /most damage/i.test(r.note ?? "")) return { kind: "damage", n: r.damage, lower: false };
-  return { kind: `power ${r.powerFrom ?? ""}`, n: r.power, lower: false };
-}
-
-/**
- * The one setup of a purpose the card shows: the best among the rows ranked the same way as the first (the
- * sheet puts the main criterion first).
- */
-function bestOfPurpose(rows: readonly CardRosterRow[]): CardRosterRow | undefined {
-  const kind = rows[0] && rosterScore(rows[0]).kind;
-  return rows
-    .filter((r) => rosterScore(r).kind === kind)
-    .reduce<CardRosterRow | undefined>((best, r) => {
-      const a = rosterScore(r), b = best && rosterScore(best);
-      if (!b || b.n === undefined) return r;
-      if (a.n === undefined) return best;
-      return (a.lower ? a.n < b.n : a.n > b.n) ? r : best;
-    }, undefined);
-}
-
-/** What a setup is ranked by: damage, soldiers lost, or power ("-" when no report showed it). */
+/** The power of a squad as reports showed it ("-" when none did). */
 function rosterValue(r: CardRosterRow): string {
-  if (/bait|fewest/i.test(r.setup)) return r.losses !== undefined ? `${r.losses.toLocaleString("en-US")} lost` : "-";
-  if (r.group === "Demon King" || /damage/i.test(r.setup) || /most damage/i.test(r.note ?? "")) return r.damage !== undefined ? `${short(r.damage)} damage` : "-";
   if (r.power === undefined) return "-";
   return /might/i.test(r.powerFrom ?? "") ? `${short(r.power)} Might` : short(r.power);
 }
@@ -413,13 +355,6 @@ export function heroNames(text: string | undefined): string[] {
 }
 
 const groupOf = (rows: readonly CardRosterRow[], group: string) => rows.filter((r) => r.group === group);
-
-/** Rows grouped by `keyOf`, in the order they come. */
-function groupBy<T>(rows: readonly T[], keyOf: (r: T) => string): Map<string, T[]> {
-  const out = new Map<string, T[]>();
-  for (const r of rows) out.set(keyOf(r), [...(out.get(keyOf(r)) ?? []), r]);
-  return out;
-}
 
 /** The player's usual squads, in order, as hero names (the squad editor works on these). */
 export function usualSquads(p: CardPlayer): string[][] {
@@ -494,98 +429,6 @@ function squadsEmbed(p: CardPlayer): APIEmbed {
       : "-# The four squads fielded most outside events, no hero in two of them, numbered as a screen or the player showed. Squad ? until then."
     : `-# From the squad screenshot${p.screenshot?.date ? ` of ${p.screenshot.date}` : ""}.`;
   return { color: colorOf(p), title: `${p.name} · Squads`, description: about, fields: fields.slice(0, 25) };
-}
-
-/** Purposes of the Top Setups tab the card leaves out: an Undead Siege needs no squads of its own there. */
-const SETUPS_NOT_ON_CARD = new Set(["Undead Siege"]);
-
-/** Each Demon King form takes 50% more damage from heroes of one faction (a player compendium, confirmed by the alliance). */
-const DK_WEAK_TO: Record<string, string> = { Warrior: "Ranger", Ranger: "Warlock", Warlock: "Warrior" };
-/** Heroes that raise a squad's damage against monsters when it is of their faction. */
-const DK_HELPERS: Record<string, readonly string[]> = { Warrior: ["Claire", "Celia"], Ranger: ["Ash"], Warlock: ["Stellar"] };
-
-/**
- * What a Demon King lineup could do better: the faction that deals 50% more to that form, and the helpers such a
- * squad should have. Tanks are not asked for: a Demon King fight is scored by damage alone. `form`: "vs Warrior form".
- */
-export function demonKingCheck(form: string, factions: string | undefined, heroes: readonly string[]): string[] {
-  const f = /vs (\w+) form/.exec(form)?.[1];
-  const weak = f ? DK_WEAK_TO[f] : undefined;
-  if (!weak) return [];
-  const main = /\d+\s+(Warrior|Ranger|Warlock)/.exec(factions ?? "")?.[1];
-  const has = (h: string) => heroes.some((x) => x.toLowerCase() === h.toLowerCase());
-  const out: string[] = [];
-  if (main && main !== weak) out.push(`${weak} heroes deal 50% more to the ${f} form; this lineup is mostly ${main}.`);
-  const missing = (DK_HELPERS[weak] ?? []).filter((h) => !has(h));
-  if (missing.length && (!main || main === weak)) out.push(`Key helper for a ${weak} squad here: ${missing.join(" or ")} (more damage against monsters).`);
-  if (!has("Harper") && !has("Bell")) out.push("Harper or Bell (from 6★, ultimate Lv 10) raise the team's damage.");
-  return out;
-}
-
-/**
- * The Demon King advice of the web-app as one field: today's form and the faction that deals +50%, the five heroes
- * to field (front first) with why, the estimate of one hit, the best hit against the next damage reward and the
- * days left to claim, then the guides' tips.
- */
-export function demonKingField(k: CardDemonKing): APIEmbedField {
-  const out: string[] = [];
-  if (k.counter) out.push(`${k.counter} heroes deal 50% more to it.`);
-  const facts = [
-    k.estimate !== null ? `One hit about **${short(k.estimate)}**` : "",
-    k.best ? `best so far **${short(k.best.damage)}** (${dayMonth(k.best.day)})` : "",
-    k.bonus ? `lineup bonus ${k.bonus}%` : "",
-  ].filter(Boolean);
-  if (facts.length) out.push(facts.join(", ") + ".");
-  const t = k.thresholds;
-  if (t && t.daysLeft > 0) {
-    out.push(
-      t.next !== null
-        ? `Next damage reward at **${short(t.next)}**: ${short(t.gap ?? 0)} to go (${t.reached} of ${t.of} reached). ` +
-            `Claim until ${dayMonth(t.until)}, ${t.daysLeft === 1 ? "last day today" : `${t.daysLeft} days left`}.`
-        : `All ${t.of} damage rewards reached: claim them until ${dayMonth(t.until)}.`,
-    );
-  }
-  for (const h of k.lineup) {
-    const might = h.mightUnknown || !h.might ? "" : ` ${short(h.might)}`;
-    out.push(`${h.front ? "Front" : "Back"}: **${h.hero}**${might}${h.why ? ` (${h.why})` : ""}`);
-  }
-  for (const tip of k.tips) out.push(`-# ${tip}`);
-  return { name: `Demon King ${k.nextDay ? "tomorrow" : "today"}: ${k.form} form`, value: cut(out.join("\n"), 1024) };
-}
-
-/**
- * The lineups that did best per purpose (Top Setups of the vault), kept apart from the everyday squads: the one
- * that did best for each purpose (bestOfPurpose), one per form of the Demon King Blight. A lineup that is the
- * best for several purposes is shown once, with each of them.
- */
-function lineupsEmbed(p: CardPlayer): APIEmbed {
-  const rows = (p.intel?.setups ?? []).filter((r) => !SETUPS_NOT_ON_CARD.has(r.group));
-  const label = (r: CardRosterRow) => r.setup.replace(/ \d+$/, "");
-  // "Fewest losses" and "Most damage" only repeat the value: the note says where instead (or nothing)
-  const what = (r: CardRosterRow) =>
-    /^(fewest losses|most damage)$/i.test(label(r)) ? (r.note ?? "").replace(/^\w/, (c) => c.toLowerCase()) : label(r);
-  const best: CardRosterRow[] = [];
-  for (const [group, list] of groupBy(rows, (r) => r.group)) {
-    for (const part of group === "Demon King" ? groupBy(list, label).values() : [list]) {
-      const r = bestOfPurpose(part);
-      if (r) best.push(r);
-    }
-  }
-  const fields: APIEmbedField[] = [];
-  for (const same of groupBy(best, (r) => r.heroes || `unseen ${r.group} ${label(r)}`).values()) {
-    const groups = [...new Set(same.map((r) => r.group))];
-    const text = same.map((r) => `${groups.length > 1 ? `${r.group}: ` : ""}**${rosterValue(r)}** ${what(r)}`.trim());
-    const checks = same.filter((r) => r.group === "Demon King").flatMap((r) => demonKingCheck(label(r), r.factions, heroNames(r.heroes)));
-    fields.push({ name: groups.join(" · "), value: cut([...text, heroLines(same[0]!.heroes), ...[...new Set(checks)].map((c) => `-# ${c}`)].join("\n"), 1024) });
-  }
-  const king = p.intel?.demonKing;
-  if (king?.lineup.length) fields.unshift(demonKingField(king));
-  return {
-    color: colorOf(p),
-    title: `${p.name} · Event Lineups`,
-    description: "-# The lineup that did best for each purpose or event, compared only with lineups of the same kind.",
-    fields: fields.slice(0, 25),
-  };
 }
 
 const GEAR_SLOTS = ["Sword", "Armor", "Gloves", "Boots"];
@@ -746,8 +589,6 @@ export function pageAvailable(p: CardPlayer, page: CardPage): boolean {
       return true;
     case "squads":
       return usualSquads(p).length > 0;
-    case "lineups":
-      return (i?.setups ?? []).some((r) => !SETUPS_NOT_ON_CARD.has(r.group)) || !!i?.demonKing?.lineup.length;
     case "gear":
       return (i?.gear ?? []).length > 0 || (i?.heroes ?? []).some((h) => gearPieces(h));
     case "gearPvp":
@@ -773,7 +614,6 @@ export function cardPage(answer: CardAnswer, page: CardPage): APIEmbed[] {
   const build: Record<CardPage, () => APIEmbed> = {
     overview: () => overviewEmbed(p, answer.matches),
     squads: () => squadsEmbed(p),
-    lineups: () => lineupsEmbed(p),
     gear: () => gearEmbed(p),
     tech: () => techEmbed(p),
     raven: () => ravenEmbed(p),

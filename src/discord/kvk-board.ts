@@ -16,7 +16,6 @@ import {
 import { SheetError } from "../sheet/sheet.js";
 import type { KvkStore } from "../storage/kvk-store.js";
 import { announce, HERE } from "./announce.js";
-import type { QuestCards } from "./quest-board.js";
 
 export interface KvkDeps {
   readonly callSheet: CallSheet;
@@ -25,8 +24,6 @@ export interface KvkDeps {
   readonly channelId: string;
   /** The member a Discord account is linked to. */
   readonly memberOf: (discordId: string) => string | undefined;
-  /** The repeating quest cards due today (combat readiness check), posted in the same message as the vote card. */
-  readonly questCards?: (now: Date) => Promise<QuestCards>;
   readonly now: () => Date;
   readonly log: (line: string) => void;
 }
@@ -80,16 +77,9 @@ export function startKvkBoard(client: Client, d: KvkDeps): () => void {
 }
 
 async function postInvite(client: Client, next: NextKvk, d: KvkDeps): Promise<void> {
-  // a quest card that cannot be read must not hold up the vote
-  const quests = d.questCards ? await d.questCards(d.now()).catch((e: unknown) => {
-    d.log(`KvK ${next.day}: quest cards left out (${e instanceof Error ? e.message : String(e)}).`);
-    return undefined;
-  }) : undefined;
-  const embeds = [kvkInviteEmbed(next), ...(quests?.embeds ?? [])];
-  const msg = await announce(client, d.channelId, { content: HERE, embeds, components: [voteRow(next.day)] }, true);
+  const msg = await announce(client, d.channelId, { content: HERE, embeds: [kvkInviteEmbed(next)], components: [voteRow(next.day)] }, true);
   d.store.invited(next.day, d.channelId, msg.id);
-  quests?.posted(d.channelId, msg.id);
-  d.log(`KvK ${next.day}: vote card posted${quests?.names.length ? ` with ${quests.names.join(", ")}` : ""}.`);
+  d.log(`KvK ${next.day}: vote card posted.`);
 }
 
 async function postReadiness(client: Client, next: NextKvk, d: KvkDeps): Promise<void> {
@@ -112,8 +102,7 @@ async function closeInvite(client: Client, next: NextKvk, d: KvkDeps): Promise<v
     const channel = await client.channels.fetch(posts.channelId);
     if (!channel?.isSendable()) return;
     const msg = await channel.messages.fetch(posts.inviteMessageId);
-    // the quest cards that went out with the vote stay
-    await msg.edit({ embeds: [kvkInviteEmbed(next, true), ...msg.embeds.slice(1).map((e) => e.toJSON())], components: [] });
+    await msg.edit({ embeds: [kvkInviteEmbed(next, true)], components: [] });
   } catch (e) {
     d.log(`KvK ${next.day}: vote card not closed (${String(e)}).`);
   }

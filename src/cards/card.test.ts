@@ -75,7 +75,7 @@ describe("card pages", () => {
   it("says so when nothing is known, and greys out the empty pages", () => {
     const empty = readCard({ matches: [], player: { name: "New", member: true, kingdom: "330", alliance: "REB" } })!;
     expect(cardPage(empty, "overview")[0]?.description).toContain("Nothing known yet");
-    for (const page of ["squads", "lineups", "gear", "tech", "raven"] as const) expect(pageAvailable(empty.player!, page)).toBe(false);
+    for (const page of ["squads", "gear", "tech", "raven"] as const) expect(pageAvailable(empty.player!, page)).toBe(false);
   });
 
   it("lists the usual squads stacked with their upgrades, without older variations or dates", () => {
@@ -106,44 +106,6 @@ describe("card pages", () => {
   it("falls back to the squad screenshot when no report showed the squads", () => {
     const shot = readCard({ matches: [], player: { name: "S", member: true, screenshot: { date: "2026-11-20", squads: [{ squad: "1", might: 9000000, heroes: [{ hero: "Hero Q", level: 90, stars: 4 }] }] } } })!;
     expect(cardPage(shot, "squads")[0]?.fields?.[0]).toEqual({ name: "Squad 1 · 9M Might", value: "Hero Q · Lv 90 · 4★" });
-  });
-
-  it("shows one lineup per purpose, the same heroes for several purposes once", () => {
-    const withSetups = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { setups: unknown[] } } };
-    withSetups.player.intel.setups = [
-      ...[1, 2, 3, 4].map((i) => ({ group: "Against players", setup: `Pure Warrior ${i}`, heroes: "Hero A 140 8*, Hero B 120", power: 10000000 * i, powerFrom: "Battle power" })),
-      { group: "Canyon Conquest", setup: "Strongest 1", heroes: "Hero A 140 8*, Hero B 120", power: 30000000, powerFrom: "Squad Might" },
-      { group: "Bait squad", setup: "Fewest losses 1", heroes: "Hero Z 50", losses: 0, note: "In a lost fight against players" },
-      { group: "Bait squad", setup: "Fewest losses 2", heroes: "Hero Y 60", losses: 40, note: "In the Cheese Trap" },
-      { group: "Demon King", setup: "vs Warrior form 1", heroes: "Hero K 150", factions: "5 Warlock", damage: 1577535551 },
-      { group: "Demon King", setup: "vs Warrior form 2", heroes: "Hero L 150", damage: 900000000 },
-      { group: "Demon King", setup: "vs Ranger form 1", heroes: "Hero K 150", factions: "5 Warlock", damage: 1900000000 },
-      { group: "Demon King", setup: "vs Warlock form 1", damage: 1200000000 },
-      { group: "Cheese Trap", setup: "Most damage 1", heroes: "Hero M 90", damage: 3100000 },
-      { group: "Undead Siege", setup: "2026-11-21 squad 1", heroes: "Hero N 90", power: 5000000, powerFrom: "Battle power" },
-      { group: "Other events", setup: "Elixir Scramble 1", damage: 2500000, note: "Most damage" },
-    ];
-    const [page] = cardPage(readCard(withSetups)!, "lineups");
-    expect(page?.fields?.some((x) => x.inline)).toBe(false);
-    expect(page?.fields?.map((x) => [x.name, x.value])).toEqual([
-      // the same heroes did best against players and in Canyon Conquest: one entry for both
-      ["Against players · Canyon Conquest", "Against players: **40M** Pure Warrior\nCanyon Conquest: **30M Might** Strongest\nHero A · Lv 140 · 8★\nHero B · Lv 120"],
-      ["Bait squad", "**0 lost** in a lost fight against players\nHero Z · Lv 50"],
-      [
-        "Demon King",
-        "**1.6B damage** vs Warrior form\n**1.9B damage** vs Ranger form\nHero K · Lv 150\n" +
-          "-# Ranger heroes deal 50% more to the Warrior form; this lineup is mostly Warlock.\n" +
-          "-# Harper or Bell (from 6★, ultimate Lv 10) raise the team's damage.\n" +
-          "-# Key helper for a Warlock squad here: Stellar (more damage against monsters).",
-      ],
-      [
-        "Demon King",
-        "**1.2B damage** vs Warlock form\n-# heroes not seen\n-# Key helper for a Warrior squad here: Claire or Celia (more damage against monsters).\n-# Harper or Bell (from 6★, ultimate Lv 10) raise the team's damage.",
-      ],
-      ["Cheese Trap", "**3.1M damage**\nHero M · Lv 90"],
-      // no Undead Siege on the card
-      ["Other events", "**2.5M damage** Elixir Scramble\n-# heroes not seen"],
-    ]);
   });
 
   it("shows the gear per hero, PvP and PvE apart, then the next star", () => {
@@ -228,18 +190,15 @@ describe("card pages", () => {
   });
 
   it("keeps every page within Discord's limits", () => {
-    const full = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[]; setups: unknown[]; heroes: unknown[] } } };
+    const full = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: { roster: unknown[]; heroes: unknown[] } } };
     const heroes = "Hero Alpha 140 8*, Hero Bravo 140 10*, Hero Charlie 135 7*, Hero Delta 130 6*, Hero Echo 128 5*";
     full.player.intel.roster = [
       ...[1, 2, 3, 4].map((i) => ({ group: "Usual squads", setup: `Squad ${i}`, heroes, bonus: "20%", power: 19600000, powerFrom: "Battle power" })),
       ...[1, 2, 3].map((i) => ({ group: "Recent upgrades", setup: `Squad ${i}`, heroes, seen: "2026-11-24", note: "Hero Bravo replaced Hero Foxtrot: 17.1M -> 19.6M" })),
     ];
-    full.player.intel.setups = ["Against players", "Bait squad", "Canyon Conquest", "Calculated", "Demon King", "Cheese Trap", "Other events"].flatMap((g) =>
-      [1, 2, 3].map((i) => ({ group: g, setup: `Setup ${i}`, heroes: `${heroes} ${g}`, power: 10000000 * i, powerFrom: "Battle power" })),
-    );
     full.player.intel.heroes = Array.from({ length: 30 }, (_, i) => ({ hero: `Hero Number ${i}`, level: 140, gear: "60/60/60/60", gearQuality: "red/red/red/red", gearStars: "5/5/5/5" }));
     const c = readCard(full)!;
-    for (const page of ["overview", "squads", "lineups", "gear", "skills", "skills4", "tech", "raven"] as const) {
+    for (const page of ["overview", "squads", "gear", "skills", "skills4", "tech", "raven"] as const) {
       for (const e of cardPage(c, page)) {
         expect(embedText(e)).toBeLessThan(6000);
         expect((e.fields ?? []).length).toBeLessThanOrEqual(25);
@@ -275,46 +234,5 @@ describe("texts", () => {
     expect(gearText("60/30", "red/orange")).toBe("60+ 30");
     expect(gearText(undefined, undefined)).toBe("-");
     expect(epigraphText("a/a/b")).toBe("2× a, b");
-  });
-});
-
-describe("the Demon King advice", () => {
-  const advice = {
-    day: "2026-12-04", nextDay: false, form: "Ranger", counter: "Warlock", from: "guide", bonus: 15, counterHeroes: 4,
-    lineup: [
-      { hero: "Hero H", faction: "Warrior", might: 7000000, mightUnknown: false, front: true, why: "raises the team's damage against monsters" },
-      { hero: "Hero S", faction: "Warlock", might: 0, mightUnknown: true, front: true, why: "Warlock: +50% against this form; Might not seen yet" },
-      { hero: "Hero A", faction: "Warlock", might: 9000000, mightUnknown: false, front: false, why: "Warlock: +50% against this form; damage dealer" },
-    ],
-    estimate: 450000000, estimateHits: 2, best: { damage: 500000000, day: "2026-12-01", heroes: [] }, bestToday: null,
-    thresholds: { best: 700000000, reached: 1, of: 3, next: 1000000000, gap: 300000000, until: "2026-12-14", daysLeft: 11 },
-    tips: ["Use all 10 attacks."],
-  };
-
-  it("leads the Event Lineups page, which it opens on its own", () => {
-    const withKing = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: Record<string, unknown> } };
-    withKing.player.intel.setups = [];
-    withKing.player.intel.demonKing = advice;
-    const card = readCard(withKing)!;
-    expect(pageAvailable(card.player!, "lineups")).toBe(true);
-    const [page] = cardPage(card, "lineups");
-    const field = page!.fields![0]!;
-    expect(field.name).toBe("Demon King today: Ranger form");
-    expect(field.value.split("\n")).toEqual([
-      "Warlock heroes deal 50% more to it.",
-      "One hit about **450M**, best so far **500M** (01.12.), lineup bonus 15%.",
-      "Next damage reward at **1B**: 300M to go (1 of 3 reached). Claim until 14.12., 11 days left.",
-      "Front: **Hero H** 7M (raises the team's damage against monsters)",
-      "Front: **Hero S** (Warlock: +50% against this form; Might not seen yet)",
-      "Back: **Hero A** 9M (Warlock: +50% against this form; damage dealer)",
-      "-# Use all 10 attacks.",
-    ]);
-  });
-
-  it("leaves the field out without a lineup, and a bad answer does not break the card", () => {
-    const bad = structuredClone(memberAnswer) as typeof memberAnswer & { player: { intel: Record<string, unknown> } };
-    bad.player.intel.setups = [];
-    bad.player.intel.demonKing = "nonsense";
-    expect(pageAvailable(readCard(bad)!.player!, "lineups")).toBe(false);
   });
 });

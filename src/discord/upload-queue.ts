@@ -1,6 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, SnowflakeUtil, type Client, type Message } from "discord.js";
 import { REQUEUE_DAYS, retryTargets, type SeenReply } from "../uploads/requeue.js";
-import type { RankStore } from "../storage/rank-store.js";
 import type { QueuedUpload, UploadQueueStore } from "../storage/upload-queue-store.js";
 import { runQueue, type QueueOutcome } from "../uploads/queue.js";
 import { sendUpload, uploadIdOf, type Attachment, type UploadDeps } from "../uploads/upload.js";
@@ -11,8 +10,6 @@ export interface UploadQueueDeps {
   readonly store: UploadQueueStore;
   /** The upload channel: searched on start for failed uploads nobody tried again. */
   readonly channelId: string;
-  /** Where a sent upload waits for its rank reaction. */
-  readonly ranks?: Pick<RankStore, "add">;
   readonly now: () => Date;
   readonly log: (line: string) => void;
 }
@@ -99,7 +96,6 @@ export function startUploadQueue(client: Client, d: UploadQueueDeps): UploadQueu
       return;
     }
     if (sent) {
-      d.ranks?.add({ uploadId: uploadIdOf(item.key), channelId: item.channelId, messageId: item.messageId, sentAt: d.now() });
       await post.reactions.cache.get("❌")?.users.remove(me).catch(() => undefined);
     }
     await post.react(sent ? "✅" : "❌").catch(() => undefined);

@@ -17,8 +17,6 @@ export interface Sheet {
    * member name as written in the sheet.
    */
   sendPicture(picture: PictureToSend): Promise<string>;
-  /** What these uploads earned once read (up to UPLOAD_RANKS_MAX IDs per call). */
-  uploadRanks(uploadIds: readonly string[]): Promise<UploadRank[]>;
   /**
    * LAP Recorder's uploads and the web page's shared uploads that arrived since then (two days back at most),
    * oldest first.
@@ -38,26 +36,6 @@ export interface RecorderUpload {
   readonly at: Date;
   readonly count: number;
   readonly via: "recorder" | "web";
-}
-
-/** The most upload IDs one uploadRanks call takes (the sheet's limit). */
-export const UPLOAD_RANKS_MAX = 50;
-
-/** A rank like a covert op's: N, R, SR, SSR or UR with 1 to 6 stars. */
-export interface IntelRank {
-  readonly tier: "N" | "R" | "SR" | "SSR" | "UR";
-  readonly stars: number;
-}
-
-/**
- * An upload as the Upload Inbox sees it: waiting (not read yet, or the reading failed), done (its intel points and
- * rank, rank null below the first step), gone (no such row, or rejected).
- */
-export interface UploadRank {
-  readonly uploadId: string;
-  readonly status: "waiting" | "done" | "gone";
-  readonly points: number | null;
-  readonly rank: IntelRank | null;
 }
 
 export interface PictureToSend {
@@ -97,15 +75,6 @@ const answer = z.union([
   z.object({ ok: z.literal(false), error: z.string(), retryAfter: z.number().positive().optional() }),
 ]);
 const names = z.array(z.string());
-
-const uploadRankList = z.array(
-  z.object({
-    uploadId: z.string().min(1),
-    status: z.enum(["waiting", "done", "gone"]),
-    points: z.number().nullable(),
-    rank: z.object({ tier: z.enum(["N", "R", "SR", "SSR", "UR"]), stars: z.number().int().min(1).max(6) }).nullable(),
-  }),
-);
 
 const recorderUploadList = z.array(
   z.object({
@@ -217,10 +186,6 @@ export function createSheet(options: SheetOptions): Sheet {
         ...(p.taken ? { taken: p.taken } : {}),
       });
       return typeof body["member"] === "string" ? body["member"] : p.member;
-    },
-    async uploadRanks(uploadIds) {
-      if (!uploadIds.length) return [];
-      return readable(uploadRankList, (await call("uploadRanks", { uploadIds: [...uploadIds] }))["uploads"]);
     },
     async recorderUploads(since) {
       const list = readable(recorderUploadList, (await call("recorderUploads", { since: since.toISOString() }))["uploads"]);

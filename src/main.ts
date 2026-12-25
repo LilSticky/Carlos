@@ -3,25 +3,19 @@ import { PeopleList, readPeople } from "./cards/people.js";
 import { ConfigError, readConfig, SHEET_SETTINGS } from "./config.js";
 import { connect } from "./discord/client.js";
 import type { CallSheet } from "./exports/exports.js";
-import { webOrigin } from "./shares/shares.js";
 import { MemberList } from "./members/members.js";
 import { isOfficer } from "./members/officers.js";
 import { readWebLinks, syncLinks } from "./members/link-sync.js";
 import { callWebApp, createSheet, SheetError } from "./sheet/sheet.js";
+import { webOrigin } from "./sheet/web-origin.js";
 import { LinkStore, openDatabase } from "./storage/link-store.js";
 import { GuideStore } from "./storage/guide-store.js";
-import { BoardStore } from "./storage/board-store.js";
 import { guidePosts } from "./guide/guide.js";
 import { loadPictures } from "./guide/pictures.js";
 import { ElixirStore } from "./storage/elixir-store.js";
 import { SiegeStore } from "./storage/siege-store.js";
 import { KvkStore } from "./storage/kvk-store.js";
 import { DailyStore } from "./storage/daily-store.js";
-import { QuestStore } from "./storage/quest-store.js";
-import { questCards, type QuestDeps } from "./discord/quest-board.js";
-import { readKvkNext } from "./kvk/kvk.js";
-import { serverClock } from "./scores/days.js";
-import { RankStore } from "./storage/rank-store.js";
 import { RecorderStore } from "./storage/recorder-store.js";
 import { UploadQueueStore } from "./storage/upload-queue-store.js";
 import { download, toJpeg } from "./uploads/jpeg.js";
@@ -62,40 +56,6 @@ const people = new PeopleList(async () => (config.sheets.stats ? readPeople(awai
 void people.refresh().catch((e: unknown) => log(`Player list not loaded: ${String(e)}`));
 
 const officerOfId = (id: string) => isOfficer(id, { memberOf: (d) => links.memberOf(d), officers: () => officerList.names() });
-
-// the repeating Intel Quest cards (combat readiness check) go out with the KvK vote card on the day it is posted
-const kvkStore = new KvkStore(db);
-const quests: QuestDeps = {
-  callSheet,
-  store: new QuestStore(db),
-  channelId: config.announceChannelId,
-  uploadChannelId: config.uploadChannelId,
-  ...(config.sheets.elixir
-    ? {
-        elixir: {
-          callSheet,
-          store: new ElixirStore(db),
-          channelId: config.announceChannelId,
-          memberOf: (id: string) => links.memberOf(id),
-          now: () => new Date(),
-          log,
-        },
-      }
-    : {}),
-  ...(config.sheets.kvk
-    ? {
-        kvkInviteLater: async (now: Date) => {
-          const next = readKvkNext(await callSheet("kvk", "kvkNext", {}));
-          if (!next || kvkStore.posts(next.day).inviteMessageId) return false;
-          return next.inviteAt > now && serverClock(next.inviteAt).day === serverClock(now).day;
-        },
-      }
-    : {}),
-  now: () => new Date(),
-  log,
-};
-
-const rankStore = new RankStore(db);
 
 const client = await connect({
   config,
@@ -140,10 +100,9 @@ const client = await connect({
     ? {
         kvk: {
           callSheet,
-          store: kvkStore,
+          store: new KvkStore(db),
           channelId: config.announceChannelId,
           memberOf: (id: string) => links.memberOf(id),
-          questCards: (now: Date) => questCards(quests, now, true),
           now: () => new Date(),
           log,
         },
@@ -161,7 +120,18 @@ const client = await connect({
         },
       }
     : {}),
-  quests,
+  ...(config.sheets.elixir
+    ? {
+        elixir: {
+          callSheet,
+          store: new ElixirStore(db),
+          channelId: config.announceChannelId,
+          memberOf: (id: string) => links.memberOf(id),
+          now: () => new Date(),
+          log,
+        },
+      }
+    : {}),
   ...(config.guideForumId
     ? {
         guide: {
@@ -175,24 +145,11 @@ const client = await connect({
           store: new GuideStore(db),
           log,
         },
-        scores: {
-          callSheet,
-          store: new BoardStore(db),
-          forumId: config.guideForumId,
-          uploadChannelId: config.uploadChannelId,
-          now: () => new Date(),
-          log,
-        },
       }
     : {}),
-  ...(webOrigin(config.sheets.members)
-    ? { shares: { callSheet, channelId: config.announceChannelId, origin: webOrigin(config.sheets.members)!, log } }
-    : {}),
-  ranks: { sheet, store: rankStore, now: () => new Date(), log },
   recorderPosts: {
     sheet,
     store: new RecorderStore(db),
-    ranks: rankStore,
     discordOf: (member: string) => links.holderOf(member, ""),
     channelId: config.uploadChannelId,
     now: () => new Date(),
