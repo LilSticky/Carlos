@@ -1,6 +1,5 @@
 import type { RecorderUpload, Sheet } from "../sheet/sheet.js";
 import type { RecorderStore } from "../storage/recorder-store.js";
-import type { RankStore } from "../storage/rank-store.js";
 
 /** Posts per round, so a long queue of recorder uploads goes out over a few rounds instead of all at once. */
 export const RECORDER_POSTS_PER_ROUND = 5;
@@ -17,8 +16,6 @@ const KEEP_MS = 4 * 86_400_000;
 export interface RecorderPostDeps {
   readonly sheet: Pick<Sheet, "recorderUploads" | "recorderPicture">;
   readonly store: RecorderStore;
-  /** The rank reaction then goes on Carlos's post, as on a member's own post. */
-  readonly ranks?: RankStore;
   /** The member's Discord account, if linked (/iam). */
   readonly discordOf: (member: string) => string | undefined;
   /**
@@ -83,8 +80,7 @@ ${u.member}`;
 /**
  * One round: LAP Recorder uploads the sheet lists since Carlos started watching that Carlos has not posted yet go
  * into the upload channel with their pictures, grouped per member (recorderGroups), at most RECORDER_POSTS_PER_ROUND
- * posts. Every upload of a post waits for its rank on that post. Returns how many posts went out. A failure ends
- * the round; that group is tried again next round.
+ * posts. Returns how many posts went out. A failure ends the round; that group is tried again next round.
  */
 export async function postRecorderUploads(d: RecorderPostDeps): Promise<number> {
   const now = d.now();
@@ -97,10 +93,7 @@ export async function postRecorderUploads(d: RecorderPostDeps): Promise<number> 
     const { member, via } = group[0]!;
     const discordId = d.discordOf(member);
     const at = await d.post(recorderPostText(member, jpegs.length, discordId, via), jpegs, discordId ? [discordId] : []);
-    for (const u of group) {
-      d.store.add(u.uploadId, at.messageId, d.now());
-      d.ranks?.add({ uploadId: u.uploadId, channelId: at.channelId, messageId: at.messageId, sentAt: d.now() });
-    }
+    for (const u of group) d.store.add(u.uploadId, at.messageId, d.now());
     posted++;
   }
   return posted;

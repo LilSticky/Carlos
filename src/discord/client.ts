@@ -40,7 +40,6 @@ import { recorderKey } from "../recorder/recorder.js";
 import { isOldSiegeButton } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard, type KvkDeps } from "./kvk-board.js";
 import { startDailyBoard, type DailyDeps } from "./daily-board.js";
-import { startQuestBoard, type QuestDeps } from "./quest-board.js";
 import { announce, HERE, noPing } from "./announce.js";
 import { elixirButton, startElixirBoard, type ElixirDeps } from "./elixir-board.js";
 import { ELIXIR_TEAM_A, ELIXIR_TEAM_B, ELIXIR_WITHDRAW } from "../elixir/elixir.js";
@@ -59,9 +58,6 @@ import {
 } from "../tracker/tracker.js";
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
 import { syncGuide, type GuideDeps } from "./guide-forum.js";
-import { startScoresBoard, type ScoresDeps } from "./scores-board.js";
-import { startShareBoard, type ShareDeps } from "./share-board.js";
-import { startRankWatch, type RankWatchDeps } from "./rank-watch.js";
 import { startRecorderWatch, type RecorderWatchDeps } from "./recorder-watch.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 
@@ -92,16 +88,8 @@ export interface Wiring {
   readonly kvk?: KvkDeps;
   /** The daily caravan message in the announcement channel. */
   readonly daily?: DailyDeps;
-  /** The post for a repeating Intel Quest on each of its days, in the announcement channel. */
-  readonly quests?: QuestDeps;
   /** The guide forum: posts explaining Carlos, edited when they change; only with GUIDE_FORUM_ID. */
   readonly guide?: GuideDeps;
-  /** The intel scoreboard post in the guide forum, kept up to date; only with GUIDE_FORUM_ID. */
-  readonly scores?: ScoresDeps;
-  /** Squads members shared for advice on the web-app, posted in the announcement channel; only with the web-app. */
-  readonly shares?: ShareDeps;
-  /** The rank reaction on each read upload in the upload channel. */
-  readonly ranks?: RankWatchDeps;
   /** LAP Recorder's uploads, posted in the upload channel like the members' own. */
   readonly recorderPosts?: RecorderWatchDeps;
   readonly log: (line: string) => void;
@@ -128,7 +116,6 @@ export async function connect(w: Wiring): Promise<Client> {
       upload: w.upload,
       store: w.uploadQueue,
       channelId: w.config.uploadChannelId,
-      ...(w.ranks ? { ranks: w.ranks.store } : {}),
       now: () => new Date(),
       log: w.log,
     });
@@ -138,11 +125,7 @@ export async function connect(w: Wiring): Promise<Client> {
     if (w.kvk?.channelId) startKvkBoard(ready, w.kvk);
     if (w.elixir?.channelId) startElixirBoard(ready, w.elixir);
     if (w.daily?.channelId) startDailyBoard(ready, w.daily);
-    if (w.quests?.channelId) startQuestBoard(ready, w.quests);
     if (w.guide) void syncGuide(ready, w.guide).catch((e: unknown) => w.log(`Guide forum not updated: ${String(e)}`));
-    if (w.scores) startScoresBoard(ready, w.scores);
-    if (w.shares?.channelId) startShareBoard(ready, w.shares);
-    if (w.ranks) startRankWatch(ready, w.ranks);
     if (w.recorderPosts) startRecorderWatch(ready, w.recorderPosts);
   });
 

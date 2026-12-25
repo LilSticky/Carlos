@@ -15,8 +15,8 @@ import { fold } from "../members/members.js";
 import { SheetError } from "../sheet/sheet.js";
 
 /**
- * /player: the card opens on its overview, with a button for each of the other pages (Squads, Event Lineups,
- * Gear, Skills, Tech, Raven); the button of the page shown turns into Overview. Skills shows one squad at a time,
+ * /player: the card opens on its overview, with a button for each of the other pages (Squads, Gear,
+ * Skills, Tech, Raven); the button of the page shown turns into Overview. Skills shows one squad at a time,
  * picked from a menu. Under the squads, Change squads opens a
  * private editor for the player themselves and R4/R5, one squad at a time: its squad number (swapping with the squad that had it), or a hero swapped for another of the
  * player's heroes. The sheet stores that (Alliance Members, squadFix) and rebuilds the Squad Roster with it.
@@ -88,7 +88,7 @@ async function busy(interaction: ButtonInteraction | StringSelectMenuInteraction
 
 /** The buttons for the pages, three per row; the one of the page shown leads back to the overview. */
 function pageRows(p: CardPlayer, page: CardPage): ActionRowBuilder<ButtonBuilder>[] {
-  const pages: CardPage[] = ["squads", "lineups", "gear", "skills", "tech", "raven"];
+  const pages: CardPage[] = ["squads", "gear", "skills", "tech", "raven"];
   const same = (x: CardPage) => x === page || (x === "gear" && page.startsWith("gear")) || (x === "skills" && skillsSquad(page) > 0);
   const buttons = pages.map((x) =>
     same(x)
@@ -391,7 +391,7 @@ export function editorMessage(card: CardAnswer, picked: Picked, content?: string
     : out && hero
       ? `**${out}** out, **${hero}** in${where(hero) ? `: ${out} goes to ${nameOf(where(hero) - 1)}` : ""}. Press **Save** to store it, or **Cancel**.`
       : out
-        ? `**${out}** out of ${nameOf(shown - 1)}. Now pick who goes in.${putIn.length ? "" : ` No other hero of ${p.name} is known yet: send a hero roster screenshot first.`}`
+        ? `**${out}** out of ${nameOf(shown - 1)}. Now pick who goes in.${putIn.length ? "" : ` No other hero of ${p.name} is known yet: send a screenshot of their hero page first.`}`
         : `**${nameOf(shown - 1)}**: pick its number in the game, or a hero to take out and one to put in, then press **Save**.` +
           (now ? "" : " **Squad ?** means nobody has shown its number yet.");
   // the squads page, cut to the squad shown (its usual squads come first, in the order of usualSquads)

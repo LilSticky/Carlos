@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { RecorderUpload } from "../sheet/sheet.js";
 import { openMemoryDatabase } from "../storage/link-store.js";
 import { RecorderStore } from "../storage/recorder-store.js";
-import { RankStore } from "../storage/rank-store.js";
 import { RECORDER_POSTS_PER_ROUND, RECORDER_QUIET_MS, recorderGroups, recorderPostText, postRecorderUploads } from "./recorder-posts.js";
 
 const start = new Date("2026-11-29T20:00:00Z");
@@ -21,7 +20,6 @@ function setup(uploads: RecorderUpload[]) {
   const db = openMemoryDatabase();
   const store = new RecorderStore(db);
   store.since(start); // Carlos started watching before these uploads
-  const ranks = new RankStore(db);
   const asked: Date[] = [];
   const posts: { text: string; pictures: number; users?: readonly string[] }[] = [];
   let now = start;
@@ -34,7 +32,6 @@ function setup(uploads: RecorderUpload[]) {
       recorderPicture: async (_id: string, i: number) => new Uint8Array([0xff, 0xd8, i]),
     },
     store,
-    ranks,
     discordOf: (m: string) => (m === "Alpha" ? "111" : undefined),
     post: async (text: string, pictures: readonly Uint8Array[], users: readonly string[]) => {
       posts.push({ text, pictures: pictures.length, ...(users.length ? { users } : {}) });
@@ -42,7 +39,7 @@ function setup(uploads: RecorderUpload[]) {
     },
     now: () => now,
   };
-  return { db, deps, store, ranks, asked, posts, at: (t: Date) => (now = t) };
+  return { db, deps, store, asked, posts, at: (t: Date) => (now = t) };
 }
 
 describe("recorderGroups", () => {
@@ -69,18 +66,13 @@ describe("recorderGroups", () => {
 });
 
 describe("postRecorderUploads", () => {
-  it("posts one burst as one post, once, and every upload waits for its rank on it", async () => {
+  it("posts one burst as one post, once", async () => {
     const t = setup([upload(1), upload(2), upload(3)]);
     t.at(new Date(start.getTime() + 20_000));
     expect(await postRecorderUploads(t.deps)).toBe(0);
     t.at(quietAfter(3));
     expect(await postRecorderUploads(t.deps)).toBe(1);
     expect(t.posts).toEqual([{ text: "📷 **Alpha** (<@111>) sent 9 screenshots with LAP Recorder.", pictures: 9, users: ["111"] }]);
-    expect(t.ranks.waiting().map((w) => [w.uploadId, w.messageId])).toEqual([
-      ["lap-pc-0001", "m1"],
-      ["lap-pc-0002", "m1"],
-      ["lap-pc-0003", "m1"],
-    ]);
     expect(await postRecorderUploads(t.deps)).toBe(0);
     expect(t.posts).toHaveLength(1);
   });
