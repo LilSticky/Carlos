@@ -56,6 +56,13 @@ export const SCREENSHOT_GROUPS: readonly { key: string; title: string; kinds: re
     title: "Your heroes, Raven and research",
     kinds: [
       {
+        key: "bag",
+        name: "Bag, tab Gear",
+        how:
+          "Open your **Bag**, tab **Gear**, and scroll from the top to the end, one picture per part, all in one post. This is " +
+          "the quickest way to show the gear of all your heroes, and it shows your Raven gear too.",
+      },
+      {
         key: "hero",
         name: "Hero page",
         how: "Open a hero. Send the tabs **Stats**, **Stars** and **Skill** in one post. They show the gear and tell **/player** which skill to level next.",

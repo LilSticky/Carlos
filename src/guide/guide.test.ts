@@ -52,7 +52,7 @@ describe("guide posts", () => {
   });
 
   it("ask only for the screens the web-app still reads", () => {
-    expect(SCREENSHOT_KINDS.map((k) => k.key)).toEqual(["hero", "raven", "research", "curio", "honor", "scout"]);
+    expect(SCREENSHOT_KINDS.map((k) => k.key)).toEqual(["bag", "hero", "raven", "research", "curio", "honor", "scout"]);
     expect(text(all)).not.toMatch(/intel points|scoreboard|intel quest|squad advice|event lineups/i);
   });
 
