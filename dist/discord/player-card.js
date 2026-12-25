@@ -54,7 +54,7 @@ async function busy(interaction) {
 }
 /** The buttons for the pages, three per row; the one of the page shown leads back to the overview. */
 function pageRows(p, page) {
-    const pages = ["squads", "lineups", "gear", "skills", "tech", "raven"];
+    const pages = ["squads", "gear", "skills", "tech", "raven"];
     const same = (x) => x === page || (x === "gear" && page.startsWith("gear")) || (x === "skills" && skillsSquad(page) > 0);
     const buttons = pages.map((x) => same(x)
         ? new ButtonBuilder().setCustomId(cardId("page", p.name, "overview")).setLabel(PAGE_LABELS.overview).setStyle(ButtonStyle.Primary)
@@ -308,7 +308,7 @@ export function editorMessage(card, picked, content) {
         : out && hero
             ? `**${out}** out, **${hero}** in${where(hero) ? `: ${out} goes to ${nameOf(where(hero) - 1)}` : ""}. Press **Save** to store it, or **Cancel**.`
             : out
-                ? `**${out}** out of ${nameOf(shown - 1)}. Now pick who goes in.${putIn.length ? "" : ` No other hero of ${p.name} is known yet: send a hero roster screenshot first.`}`
+                ? `**${out}** out of ${nameOf(shown - 1)}. Now pick who goes in.${putIn.length ? "" : ` No other hero of ${p.name} is known yet: send a screenshot of their hero page first.`}`
                 : `**${nameOf(shown - 1)}**: pick its number in the game, or a hero to take out and one to put in, then press **Save**.` +
                     (now ? "" : " **Squad ?** means nobody has shown its number yet.");
     // the squads page, cut to the squad shown (its usual squads come first, in the order of usualSquads)

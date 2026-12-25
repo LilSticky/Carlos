@@ -6,51 +6,37 @@ const FOOTER = "-# Questions? Ask any R4.";
 export const SCREENSHOT_GROUPS = [
     {
         key: "shots-own",
-        title: "What to screenshot: your own squads, heroes and soldiers",
+        title: "Your heroes, Raven and research",
         kinds: [
-            { key: "squads", name: "Squad overview", how: "Triangular Arena (every second week): the screen with all your squads and their Squad Might." },
-            { key: "hero", name: "Hero page", how: "Open a hero. Send the tabs **Stats**, **Stars** and **Skill**. The Skill tab tells **/player** which skill to level next." },
-            { key: "roster", name: "Hero list", how: "Hero screen, tab **All**. Scroll and send each part." },
-            { key: "barracks", name: "Barracks", how: "The Barracks window with your soldiers per tier. Once a day it earns 5 points, more on the days Carlos posts a combat readiness check." },
-            { key: "epigraph", name: "Raven Epigraph", how: "Tap one epigraph: its info window." },
+            {
+                key: "hero",
+                name: "Hero page",
+                how: "Open a hero. Send the tabs **Stats**, **Stars** and **Skill** in one post. They show the gear and tell **/player** which skill to level next.",
+            },
+            {
+                key: "raven",
+                name: "Raven",
+                how: "The Raven window. Send the tabs **Stats**, **Raven Gear**, **Raven Evolve** and **Epigraph Plan** in one post. They fill the Raven page of **/player**.",
+            },
             {
                 key: "research",
                 name: "Research Lab",
                 how: "The Research Lab screen with every research tree and its percentage. Then open a tree and scroll from its " +
                     "top to the end, one picture per part. The combat trees fill the Tech page of **/player**.",
             },
+            { key: "curio", name: "Curio Hall", how: "The tab **Overview** with your Total Curio Might, then the tab **Gallery**: scroll and send each part." },
+            { key: "honor", name: "Hall of Honor", how: "One picture for each tab: **Warrior Mentor**, **Warlock Mentor** and **Ranger Mentor**. Scroll if a tab has more heroes." },
         ],
     },
     {
-        key: "shots-battle",
-        title: "What to screenshot: battle and scout reports (Mail)",
+        key: "shots-scout",
+        title: "Scout reports",
         kinds: [
             {
-                key: "battle",
-                name: "Battle report against a player",
-                how: "Open the report in your Mail and send **every tab** in one post. In the Lineup tab you can give more: tap the " +
-                    "blue arrow next to **Battle Details** and scroll through the list, and tap the **!** buttons (Tech, Raven and " +
-                    "others) to open their windows. Send those too: they fill the Tech and Raven pages of **/player**.",
-                tabs: ["Overview", "Hero", "Lineup", "Battle Statistics"],
-                note: {
-                    text: "Against a monster there is no Overview tab. No troops on the other side? Then there is no Lineup tab either.",
-                    image: "raid",
-                },
+                key: "scout",
+                name: "Scout report",
+                how: "Open the report in your Mail. It shows the scouted player, their place on the map and their resources: the farm search on the website lives from it.",
             },
-            { key: "pve", name: "Battle report against a monster", how: "Same as above, for a Blight, a thief or another monster." },
-            { key: "scout", name: "Scout report", how: "The report with the scouted player's squads." },
-            { key: "defense", name: "Defense Lineup (Arena)", how: "In the Arena, tap another player: the small window with their five heroes." },
-        ],
-    },
-    {
-        key: "shots-rank",
-        title: "What to screenshot: rankings, campaign, Demon King and events",
-        kinds: [
-            { key: "arena", name: "Arena ranking", how: "Scroll and send several pictures for more players." },
-            { key: "campaign", name: "Campaign result", how: "The Victory or Defeat screen of a stage, and its statistics window if you open it." },
-            { key: "bosslog", name: "Demon King Blight: Battle Log", how: "The Battle Log window of the daily Demon King." },
-            { key: "bossrank", name: "Demon King Blight: DMG Rank", how: "The DMG Rank window of the Demon King." },
-            { key: "elixir", name: "Elixir Scramble result", how: "The mail **[Elixir Scramble] Operation Results** after a match. Scroll and send every part of it." },
         ],
     },
 ];
@@ -106,16 +92,6 @@ export function guidePosts(ctx) {
         announced.push("## Undead Siege\nShortly before each siege Carlos posts the link to the help list on the website. It shows who near you needs a " +
             "squad: copy the coordinates, send one and tap **Sent**, so everyone sees who is still open. Nobody has to sign up before.");
     }
-    if (ctx.sheets.members) {
-        announced.push(`## Intel Quests\nOn some days the officers want certain reports, for example a combat readiness check of your Barracks. ` +
-            `Carlos posts a card: what to send, the extra intel points and until when it is open, in your own time. Post the ` +
-            `screenshots in ${upload}.`);
-    }
-    if (/\/door\/members\/?$/.test(ctx.sheets.members ?? "")) {
-        announced.push("## Squad advice\nWhen a member shares a squad on the alliance website and asks for advice, Carlos posts a card " +
-            "with their question and heroes. Open the link to see the squad with its gear and answer. Want advice on your " +
-            "own squad? On the website, open **Squad advice** and press **Share a squad**.");
-    }
     if (announced.length) {
         channels.push({
             key: "announce",
@@ -133,9 +109,8 @@ export function guidePosts(ctx) {
             {
                 text: `# ${upload}\n` +
                     "- Post up to **10 screenshots at once**. No text needed, no cropping.\n" +
-                    "- Carlos reads them for you, and the officers get the numbers. Every report earns **intel points**; the " +
-                    "**Intel Scoreboard** post in this forum shows who leads.\n" +
-                    "- Once read, your post gets a **rank** for the new intel it brought, like a covert op: N, R, SR, SSR or UR, 1 to 6 stars.\n" +
+                    "- Only the screens below are read. Everything else, such as battle reports and rankings, is no longer needed: " +
+                    "Might, kills and members come from the Last Asylum Tracker by themselves.\n" +
                     "- Many uploads at once? Carlos keeps yours and sends them by themselves when it is their turn: the post " +
                     "shows an hourglass until then, and you need not post it again.\n" +
                     "- Something went wrong? Press **Retry** under Carlos's answer.\n" +
@@ -145,12 +120,8 @@ export function guidePosts(ctx) {
                     "Which screens, with an example of each:",
             },
             ...SCREENSHOT_GROUPS.flatMap((g) => [
-                { text: `## ${g.title.replace("What to screenshot: ", "").replace(/^./, (c) => c.toUpperCase())}` },
-                ...g.kinds.flatMap((k) => [
-                    { text: `### ${k.name}\n${k.how}`, ...(k.tabs ? {} : { image: k.key }) },
-                    ...(k.tabs ?? []).map((tab, t) => ({ text: `**Tab ${t + 1} of ${k.tabs.length}: ${tab}**`, image: `${k.key}-${t + 1}` })),
-                    ...(k.note ? [{ text: k.note.text, image: k.note.image }] : []),
-                ]),
+                { text: `## ${g.title}` },
+                ...g.kinds.map((k) => ({ text: `### ${k.name}\n${k.how}`, image: k.key })),
             ]),
             { text: FOOTER },
         ],
@@ -165,7 +136,7 @@ export function guidePosts(ctx) {
             "# Start here\n" +
                 "Carlos is our alliance bot.\n" +
                 "1. Run **/iam** once with your in-game name.\n" +
-                `2. Post game screenshots in ${upload}. They earn intel points for the **Intel Scoreboard**.\n` +
+                `2. Post game screenshots in ${upload}. That post shows which screens help.\n` +
                 `3. Keep an eye on ${announce}: Carlos posts his cards there.\n` +
                 "4. Type **/help** for all commands.",
             `**Channels:**\n${list(channels)}`,

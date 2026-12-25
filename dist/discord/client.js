@@ -20,7 +20,6 @@ import { recorderKey } from "../recorder/recorder.js";
 import { isOldSiegeButton } from "../siege/siege.js";
 import { isKvkButton, kvkButton, startKvkBoard } from "./kvk-board.js";
 import { startDailyBoard } from "./daily-board.js";
-import { startQuestBoard } from "./quest-board.js";
 import { announce, HERE, noPing } from "./announce.js";
 import { elixirButton, startElixirBoard } from "./elixir-board.js";
 import { ELIXIR_TEAM_A, ELIXIR_TEAM_B, ELIXIR_WITHDRAW } from "../elixir/elixir.js";
@@ -28,9 +27,6 @@ import { oldSiegeButton, startSiegeBoard } from "./siege-board.js";
 import { allianceEmbed, allianceNotFoundText, ambiguousText, matchOptions, playerNotFoundText, readAllianceAnswer, readPlayerAnswer, rosterOptions, } from "../tracker/tracker.js";
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
 import { syncGuide } from "./guide-forum.js";
-import { startScoresBoard } from "./scores-board.js";
-import { startShareBoard } from "./share-board.js";
-import { startRankWatch } from "./rank-watch.js";
 import { startRecorderWatch } from "./recorder-watch.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 /** The buttons under /iam without a name: one per guessed member, the name after the prefix. */
@@ -55,7 +51,6 @@ export async function connect(w) {
             upload: w.upload,
             store: w.uploadQueue,
             channelId: w.config.uploadChannelId,
-            ...(w.ranks ? { ranks: w.ranks.store } : {}),
             now: () => new Date(),
             log: w.log,
         });
@@ -69,16 +64,8 @@ export async function connect(w) {
             startElixirBoard(ready, w.elixir);
         if (w.daily?.channelId)
             startDailyBoard(ready, w.daily);
-        if (w.quests?.channelId)
-            startQuestBoard(ready, w.quests);
         if (w.guide)
             void syncGuide(ready, w.guide).catch((e) => w.log(`Guide forum not updated: ${String(e)}`));
-        if (w.scores)
-            startScoresBoard(ready, w.scores);
-        if (w.shares?.channelId)
-            startShareBoard(ready, w.shares);
-        if (w.ranks)
-            startRankWatch(ready, w.ranks);
         if (w.recorderPosts)
             startRecorderWatch(ready, w.recorderPosts);
     });

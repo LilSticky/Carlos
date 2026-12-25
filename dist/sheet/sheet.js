@@ -1,6 +1,4 @@
 import { z } from "zod";
-/** The most upload IDs one uploadRanks call takes (the sheet's limit). */
-export const UPLOAD_RANKS_MAX = 50;
 /** The sheet refused or could not be reached. The message is fit to show to the member. */
 export class SheetError extends Error {
     setup;
@@ -29,12 +27,6 @@ const answer = z.union([
     z.object({ ok: z.literal(false), error: z.string(), retryAfter: z.number().positive().optional() }),
 ]);
 const names = z.array(z.string());
-const uploadRankList = z.array(z.object({
-    uploadId: z.string().min(1),
-    status: z.enum(["waiting", "done", "gone"]),
-    points: z.number().nullable(),
-    rank: z.object({ tier: z.enum(["N", "R", "SR", "SSR", "UR"]), stars: z.number().int().min(1).max(6) }).nullable(),
-}));
 const recorderUploadList = z.array(z.object({
     uploadId: z.string().regex(/^(lap-[A-Za-z0-9-]{4,36}|web-[a-f0-9]{32})$/),
     member: z.string().min(1),
@@ -128,11 +120,6 @@ export function createSheet(options) {
                 ...(p.taken ? { taken: p.taken } : {}),
             });
             return typeof body["member"] === "string" ? body["member"] : p.member;
-        },
-        async uploadRanks(uploadIds) {
-            if (!uploadIds.length)
-                return [];
-            return readable(uploadRankList, (await call("uploadRanks", { uploadIds: [...uploadIds] }))["uploads"]);
         },
         async recorderUploads(since) {
             const list = readable(recorderUploadList, (await call("recorderUploads", { since: since.toISOString() }))["uploads"]);

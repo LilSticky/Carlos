@@ -61,10 +61,9 @@ export const MEMBER_HELP = [
         name: "player",
         sheet: "stats",
         summary: "Your combat card, only to you",
-        details: "Shows your own combat card, only to you: Might, readiness and what battle reports showed. Carlos takes the name " +
+        details: "Shows your own combat card, only to you: Might, readiness and what is known from screenshots. Carlos takes the name " +
             "you told him with **/iam**. The buttons below it open " +
-            "the other pages: Squads (the four usual squads and their latest upgrades), Event Lineups (the lineup that did " +
-            "best for each purpose or event, led by what to field against today's Demon King, how hard it should hit and how far you are from the next damage reward), Gear (per hero: what they wear " +
+            "the other pages: Squads (the four usual squads and their latest upgrades), Gear (per hero: what they wear " +
             "against players and against monsters, the next star to buy; its menu suggests how to spread your pieces for PvP " +
             "or PvE), Skills (one squad at a time, picked from its menu: which skill to level next and each hero's skills in the " +
             "order to level them, from the hero's **Skill** tab you posted), Tech (every research tree and which to research next) " +
@@ -235,7 +234,7 @@ export const LEAD_HELP = [
         sheet: "stats",
         summary: "Any player's combat card, only to you",
         details: "Shows the combat card of any player, only to you: a member, or a player of another alliance seen in reports. " +
-            "The same card members see with **/player** for themselves: squads, Event Lineups, gear, skills, tech and Raven, and " +
+            "The same card members see with **/player** for themselves: squads, gear, skills, tech and Raven, and " +
             "**Change squads** to correct them. Type part of the name and pick from the suggestions; a menu below the card " +
             "shows the other names that matched.",
         examples: [

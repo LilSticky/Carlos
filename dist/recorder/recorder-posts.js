@@ -53,8 +53,7 @@ ${u.member}`;
 /**
  * One round: LAP Recorder uploads the sheet lists since Carlos started watching that Carlos has not posted yet go
  * into the upload channel with their pictures, grouped per member (recorderGroups), at most RECORDER_POSTS_PER_ROUND
- * posts. Every upload of a post waits for its rank on that post. Returns how many posts went out. A failure ends
- * the round; that group is tried again next round.
+ * posts. Returns how many posts went out. A failure ends the round; that group is tried again next round.
  */
 export async function postRecorderUploads(d) {
     const now = d.now();
@@ -69,10 +68,8 @@ export async function postRecorderUploads(d) {
         const { member, via } = group[0];
         const discordId = d.discordOf(member);
         const at = await d.post(recorderPostText(member, jpegs.length, discordId, via), jpegs, discordId ? [discordId] : []);
-        for (const u of group) {
+        for (const u of group)
             d.store.add(u.uploadId, at.messageId, d.now());
-            d.ranks?.add({ uploadId: u.uploadId, channelId: at.channelId, messageId: at.messageId, sentAt: d.now() });
-        }
         posted++;
     }
     return posted;

@@ -4,9 +4,8 @@ import { watchLog } from "./watch-log.js";
 const TICK_MS = 2 * 60_000;
 /**
  * Screenshots sent with LAP Recorder go straight to the sheet, so the upload channel never sees them. Every two
- * minutes Carlos asks the sheet for new ones and posts each in the upload channel with its pictures; the rank
- * reaction follows on that post once the sheet has read it. Carlos ignores its own posts, so nothing is sent to the
- * sheet twice. Returns a stop function.
+ * minutes Carlos asks the sheet for new ones and posts each in the upload channel with its pictures. Carlos
+ * ignores its own posts, so nothing is sent to the sheet twice. Returns a stop function.
  */
 export function startRecorderWatch(client, d) {
     let busy = false;

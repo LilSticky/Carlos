@@ -72,7 +72,6 @@ export function startUploadQueue(client, d) {
             return;
         }
         if (sent) {
-            d.ranks?.add({ uploadId: uploadIdOf(item.key), channelId: item.channelId, messageId: item.messageId, sentAt: d.now() });
             await post.reactions.cache.get("❌")?.users.remove(me).catch(() => undefined);
         }
         await post.react(sent ? "✅" : "❌").catch(() => undefined);
