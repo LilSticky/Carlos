@@ -46,6 +46,10 @@ export class RoleKeeper {
             else
                 this.said.delete("many");
             const present = await fetchMembers(guild, [...linked, ...due]);
+            // without this line, a round that changes nothing looks the same as one that found nobody
+            const here = links.filter((l) => present.has(l.discordId));
+            const count = (role) => here.filter((l) => roleForRank(l.rank) === role).length;
+            this.say("round", `${links.length} linked members, ${here.length} of them on the server: ${count("r4")} R4, ${count("member")} Member, ${count("manual")} R5 (left alone); ${due.length} left the alliance.`);
             for (const l of links) {
                 const want = roleForRank(l.rank);
                 const m = present.get(l.discordId);
