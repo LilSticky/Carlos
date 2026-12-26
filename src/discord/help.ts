@@ -34,7 +34,7 @@ export const MEMBER_HELP: readonly HelpEntry[] = [
     details:
       "Links your Discord account to your name on the alliance member list. Do it once: after that your screenshots go " +
       "under your name, **/login** gives you your website code, **/recorder** can make your key and **/farms** knows " +
-      "who hit a farm. Once linked, only an officer can change it. Pick your name from the suggestions while you type, or send **/iam** alone and Carlos guesses it from your Discord name. Only you see the answer. Your Discord role follows your rank in the alliance (Member or R4), also when it changes later. The name of an R4 or R5 is linked by an officer. Not on the list? Ask an officer to add you first.",
+      "who hit a farm. Once linked, only an officer can change it. Pick your name from the suggestions while you type, or send **/iam** alone and Carlos guesses it from your Discord name. Only you see the answer. Your Discord role follows your rank in the alliance (Member, and R4 on top for an R4), also when it changes later. The name of an R4 or R5 is linked by an officer. Not on the list? Ask an officer to add you first.",
     examples: [
       ["/iam name: Sam", "You are Sam from now on."],
       ["/iam name: sa", "Type part of your name and pick it from the list Discord shows."],
@@ -215,7 +215,7 @@ export const LEAD_HELP: readonly HelpEntry[] = [
       "Links a Discord account to a name on the member list, like **/iam** but for someone else. Use it when a member " +
       "picked the wrong name or their name is already taken by another account. A name moved to another account loses " +
       "its login code; the member gets a new one with **/login**. Names of R4 and R5 can only be linked this way. The " +
-      "account gets its Discord role at once: R4, or Member for R1 to R3. R5 is given by hand.",
+      "account gets its Discord role at once: Member, and R4 on top for an R4. R5 is given by hand.",
     examples: [["/lead link user: @Sam name: Sam", "@Sam is Sam on the member list from now on."]],
   },
   {

@@ -48,13 +48,13 @@ const link = (discordId: string, rank?: string) => ({ discordId, member: `Player
 
 describe("RoleKeeper.sync", () => {
   it("copies promotions, demotions and new members, and leaves R5 alone", async () => {
-    const s = server({ a: ["Member"], b: ["R4"], c: ["Guest"], d: ["Member"], e: ["R5"] });
+    const s = server({ a: ["Member"], b: ["Member", "R4"], c: ["Guest"], d: ["Member"], e: ["R5"] });
     await s.keeper.sync([link("a", "R4"), link("b", "R3"), link("c", "R1"), link("d", "R5"), link("e", "R4"), link("away", "R1")]);
-    expect(s.has).toEqual({ a: ["R4"], b: ["Member"], c: ["Member"], d: ["Member"], e: ["R5"] });
+    expect(s.has).toEqual({ a: ["Member", "R4"], b: ["Member"], c: ["Member"], d: ["Member"], e: ["R5"] });
   });
 
   it("makes a member who left the alliance a Guest, but nobody who never linked", async () => {
-    const s = server({ a: ["Member"], b: ["R4"], stranger: ["Member"] });
+    const s = server({ a: ["Member"], b: ["Member", "R4"], stranger: ["Member"] });
     await s.keeper.sync([link("a", "R1"), link("b", "R4")]);
     await s.keeper.sync([link("a", "R1")]);
     expect(s.has).toEqual({ a: ["Member"], b: ["Guest"], stranger: ["Member"] });
@@ -90,7 +90,7 @@ describe("RoleKeeper.sync", () => {
     await s.keeper.sync([link("a", "R4")]);
     await s.keeper.sync([link("a", "R4")]);
     expect(s.has.a).toEqual(["Member"]);
-    expect(s.log.mock.calls).toEqual([["Roles: preview, not changed: Player a (a): -Member +R4"]]);
+    expect(s.log.mock.calls).toEqual([["Roles: preview, not changed: Player a (a): +R4"]]);
   });
 
   it("says once when Carlos may not give the roles, and changes nothing", async () => {

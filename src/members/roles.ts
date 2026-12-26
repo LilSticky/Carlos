@@ -1,6 +1,6 @@
 /**
- * Which Discord role a member has, by their rank on the member list: R4 for an R4, Member for R1 to R3, Guest for
- * everyone else. The member list decides; Carlos only copies it. An R5 is never touched, neither who is one on the
+ * Which Discord roles a member has, by their rank on the member list: Member for R1 to R4, for an R4 the R4 role on top
+ * of it, Guest for everyone else. The member list decides; Carlos only copies it. An R5 is never touched, neither who is one on the
  * member list nor who has the R5 role: that role is given and taken by hand.
  */
 export type AllianceRole = "r4" | "member" | "guest";
@@ -17,16 +17,19 @@ export function roleForRank(rank: string | undefined): AllianceRole | "manual" |
   return rank === "R1" || rank === "R2" || rank === "R3" ? "member" : undefined;
 }
 
+/** The roles someone holds: an R4 is a Member too. */
+const HOLDS: Readonly<Record<AllianceRole, readonly AllianceRole[]>> = { r4: ["member", "r4"], member: ["member"], guest: ["guest"] };
+
 export interface RoleChange {
   readonly add: readonly string[];
   readonly remove: readonly string[];
 }
 
-/** What to change so that of the three roles only `want` is left; undefined when nothing changes or it is an R5. */
+/** What to change so that of the three roles only those of `want` are left (R4: Member and R4); undefined when nothing changes or it is an R5. */
 export function roleChange(has: ReadonlySet<string>, want: AllianceRole, ids: RoleIds): RoleChange | undefined {
   if (ids.r5 && has.has(ids.r5)) return undefined;
-  const add = has.has(ids[want]) ? [] : [ids[want]];
-  const remove = ALLIANCE_ROLES.filter((r) => r !== want && has.has(ids[r])).map((r) => ids[r]);
+  const add = HOLDS[want].filter((r) => !has.has(ids[r])).map((r) => ids[r]);
+  const remove = ALLIANCE_ROLES.filter((r) => !HOLDS[want].includes(r) && has.has(ids[r])).map((r) => ids[r]);
   return add.length || remove.length ? { add, remove } : undefined;
 }
 

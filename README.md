@@ -55,8 +55,8 @@ Integrations > Carlos*), but that only hides it: Carlos checks the rank on the s
 
 ## Discord roles and newcomers
 
-Carlos keeps three roles in step with the member list of the web-app: **R4** for an R4, **Member** for R1 to R3,
-**Guest** for everyone else. Each member has one of the three. The member list decides: a role changed by hand in
+Carlos keeps three roles in step with the member list of the web-app: **Member** for R1 to R4,
+**R4** on top of it for an R4, **Guest** for everyone else. The member list decides: a role changed by hand in
 Discord is set back within 10 minutes. **R5 stays manual**: Carlos never touches someone who is R5 on the member list
 or has the R5 role.
 

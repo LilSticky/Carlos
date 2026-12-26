@@ -11,8 +11,11 @@ describe("roleForRank", () => {
 
 describe("roleChange", () => {
   it("moves between R4, Member and Guest both ways and leaves other roles alone", () => {
-    expect(roleChange(new Set(["3", "99"]), "r4", ids)).toEqual({ add: ["4"], remove: ["3"] });
-    expect(roleChange(new Set(["4"]), "member", ids)).toEqual({ add: ["3"], remove: ["4"] });
+    expect(roleChange(new Set(["3", "99"]), "r4", ids)).toEqual({ add: ["4"], remove: [] });
+    expect(roleChange(new Set(["1"]), "r4", ids)).toEqual({ add: ["3", "4"], remove: ["1"] });
+    expect(roleChange(new Set(["4"]), "r4", ids)).toEqual({ add: ["3"], remove: [] });
+    expect(roleChange(new Set(["3", "4"]), "r4", ids)).toBeUndefined();
+    expect(roleChange(new Set(["3", "4"]), "member", ids)).toEqual({ add: [], remove: ["4"] });
     expect(roleChange(new Set(["4", "3"]), "guest", ids)).toEqual({ add: ["1"], remove: ["4", "3"] });
     expect(roleChange(new Set(["1"]), "member", ids)).toEqual({ add: ["3"], remove: ["1"] });
     expect(roleChange(new Set(["3", "99"]), "member", ids)).toBeUndefined();
