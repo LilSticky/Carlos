@@ -22,7 +22,15 @@ describe("readConfig", () => {
       sheets: { members: "https://script.google.com/macros/s/AKfy-abc_123/exec" },
       announceChannelId: "1575230778902716446",
       logChannelId: "1577065040572579870",
+      roleSync: "preview",
+      roleIds: {},
     });
+  });
+
+  it("only previews role changes until ROLE_SYNC is on, and takes role IDs", () => {
+    const c = readConfig({ ...good, ROLE_SYNC: "ON", ROLE_GUEST_ID: "723456789012345678", WELCOME_CHANNEL_ID: "823456789012345678" });
+    expect(c).toMatchObject({ roleSync: "on", roleIds: { guest: "723456789012345678" }, welcomeChannelId: "823456789012345678" });
+    expect(() => readConfig({ ...good, ROLE_SYNC: "yes" })).toThrow(/ROLE_SYNC must be off, preview or on/);
   });
 
   it("posts announcements in the announcement channel, not in the old siege channel", () => {

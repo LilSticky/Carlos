@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { Events } from "discord.js";
 import { PeopleList, readPeople } from "./cards/people.js";
 import { ConfigError, readConfig, SHEET_SETTINGS } from "./config.js";
 import { connect } from "./discord/client.js";
@@ -21,6 +22,8 @@ import { UploadQueueStore } from "./storage/upload-queue-store.js";
 import { download, toJpeg } from "./uploads/jpeg.js";
 import { takenAt } from "./uploads/taken.js";
 import { MAX_FILE_BYTES } from "./uploads/upload.js";
+import { RoleKeeper } from "./discord/role-keeper.js";
+import { RoleStore } from "./storage/role-store.js";
 import { LogChannel, watchActivity } from "./discord/log-channel.js";
 
 // Wispbyte writes its panel variables to .env instead of exporting them; exported variables win.
@@ -57,12 +60,29 @@ void people.refresh().catch((e: unknown) => log(`Player list not loaded: ${Strin
 
 const officerOfId = (id: string) => isOfficer(id, { memberOf: (d) => links.memberOf(d), officers: () => officerList.names() });
 
+// only the web-app knows the ranks along with the links
+const roles =
+  config.roleSync !== "off" && /\/door\/members$/.test(config.sheets.members)
+    ? new RoleKeeper({
+        mode: config.roleSync,
+        guildId: config.guildId,
+        given: config.roleIds,
+        callSheet,
+        store: new RoleStore(db),
+        memberOf: (id) => links.memberOf(id),
+        now: () => new Date(),
+        log,
+      })
+    : undefined;
+
 const client = await connect({
   config,
+  ...(roles ? { roles } : {}),
   memberList,
   people,
   iam: {
     names: () => memberList.fresh(),
+    officers: () => officerList.fresh(),
     links,
     now: () => new Date(),
     // only the web-app keeps Discord links (the sheets never did)
@@ -171,15 +191,19 @@ await watchActivity(client, {
 if (/\/door\/members$/.test(config.sheets.members)) {
   const sync = async () => {
     try {
-      const r = syncLinks(readWebLinks(await callSheet("members", "links", {})), links, new Date());
+      const web = readWebLinks(await callSheet("members", "links", {}));
+      const r = syncLinks(web, links, new Date());
       if (r.restored.length) log(`Links restored from the web-app: ${r.restored.join(", ")}`);
       if (r.dropped.length) log(`Links the web-app no longer has, forgotten: ${r.dropped.join(", ")}`);
       for (const l of r.resend) await callSheet("members", "link", { discordId: l.discordId, name: l.member });
+      await roles?.sync(web);
     } catch (e) {
       log(`Links not synced with the web-app: ${e instanceof Error ? e.message : String(e)}`);
     }
   };
-  void sync();
+  // the roles need the server, which is there once Carlos is online
+  if (client.isReady()) void sync();
+  else client.once(Events.ClientReady, () => void sync());
   setInterval(() => void sync(), 10 * 60_000).unref();
 }
 

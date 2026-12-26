@@ -3,6 +3,8 @@ import type { LinkStore } from "../storage/link-store.js";
 export interface WebLink {
   readonly discordId: string;
   readonly member: string;
+  /** The member's rank (R1 to R5), for their Discord role; an older web-app does not send it. */
+  readonly rank?: string;
 }
 
 export interface LinkSyncResult {

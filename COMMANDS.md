@@ -34,7 +34,7 @@ with everything else.
 
 | Command | Shows | Sheet action |
 |---|---|---|
-| `/iam name` | Links your Discord account to your name on the member list (once) | upload `members` |
+| `/iam name` | Links your Discord account to your name on the member list (once), and gives you your Discord role. The name of an R4 or R5 is linked by an officer | web-app members `link`, `whoIs`, `officers` |
 | `/whisper picture …` | Sends screenshots privately to the Upload Inbox | upload `picture` |
 | `/recorder [off]` | Your personal connect code for LAP Recorder (a button over the game that sends a screenshot), or turns it off | Members `recorderKey`, `recorderRevoke` |
 | `/login` | Your personal login code for the alliance website, only to you (for the name linked with `/iam`): type it in on the website's start page. A new code turns the old one off and signs out the devices that used it; the recorder key stays. Only with the web-app's members door | web-app members `loginCode` (name = your /iam name, `by` = the same, for the audit) |
@@ -60,7 +60,7 @@ here, not with the member commands.
 |---|---|---|
 | `/lead text what` | An alliance message only to the officer, in a code block to copy into the game. `what`: schedule, today, rules, driverguide, events, ad today, ad tomorrow, elixir, kvk | Coachman `schedule`, `daily`, `rules`, `guide`; Events `week`, `ad` (offset 0 or 1), `elixir`; KvK `roster` |
 | `/lead post what` | Posts the same messages in the announcement channel (`ANNOUNCE_CHANNEL_ID`) with @here. Posting the schedule locks it in. | as above |
-| `/lead link user name` | Sets which member a Discord account is | upload `members` |
+| `/lead link user name` | Sets which member a Discord account is, and gives it its role; the only way to link an R4's or R5's name | web-app members `link`, `whoIs` |
 | `/lead key name` | A new login code for a member, only to the officer, inside the in-game mail to send them: signs them in on the website (for members without Discord; the others use `/login`) and replaces the code they had, not their recorder key. Only with the web-app's members door | web-app members `loginCode` (`by` = the officer, for the audit) |
 | `/lead driver` | The driver reminder to send on | Coachman `driver` |
 | `/lead notice` | The nominee notice | Coachman `notice` |
