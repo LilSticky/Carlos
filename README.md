@@ -53,6 +53,30 @@ the schedule locks it in, like its first export), `link` (set which member a Dis
 /lead only to members who may manage roles (a server admin can change that under *Server Settings >
 Integrations > Carlos*), but that only hides it: Carlos checks the rank on the sheet every time.
 
+## Discord roles and newcomers
+
+Carlos keeps three roles in step with the member list of the web-app: **R4** for an R4, **Member** for R1 to R3,
+**Guest** for everyone else. Each member has one of the three. The member list decides: a role changed by hand in
+Discord is set back within 10 minutes. **R5 stays manual**: Carlos never touches someone who is R5 on the member list
+or has the R5 role.
+
+- With /iam, /lead link or the welcome post the role comes at once; a new rank, or a member who left, with the next
+  link sync (every 10 minutes). An account an officer unlinks on the website becomes a Guest too.
+- Accounts that never linked keep the roles they have.
+- When more than 10 members are gone at once, they keep their role for a day, in case the member list is wrong.
+- **Onboarding**: whoever joins the server becomes a Guest and is welcomed with two buttons. *I'm in the alliance*
+  offers the names that look like theirs, or a form to type it; *Just visiting* leaves them a Guest.
+- Nobody links themselves to the name of an R4 or R5 (also with /iam): an officer does it with /lead link.
+
+`ROLE_SYNC` switches it: `preview` (the default) only writes to the logs channel what Carlos would change, `on` does
+it and welcomes newcomers, `off` stops it. On Discord it needs:
+
+1. the permission *Manage Roles* for Carlos, and his own role above R4, Member and Guest (*Server Settings > Roles*);
+2. **Server Members Intent** in the developer portal (*Bot*), to see who joins. Without it the roles still work, and
+   Carlos logs that he welcomes nobody;
+3. for the welcome, *View Channel* and *Send Messages* in the channel where Discord announces new members, or in
+   `WELCOME_CHANNEL_ID`.
+
 ## How it reaches the sheets
 
 Every sheet has its own web app, and Carlos sends `{ secret, action, ... }` to it as JSON:

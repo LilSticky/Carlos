@@ -44,6 +44,17 @@ describe("claimName", () => {
     expect(d.links.memberOf("2")).toBeUndefined();
   });
 
+  it("leaves the names of R4 and R5 to an officer, and links nobody when it cannot tell", async () => {
+    const d = deps({ officers: async () => ["Alpha"] });
+    expect(await claimName("1", "alpha", d)).toEqual({ kind: "officer-name", member: "Alpha" });
+    expect(d.links.memberOf("1")).toBeUndefined();
+    expect(await claimName("1", "Bravo", d)).toEqual({ kind: "linked", member: "Bravo" });
+    expect(await assignName("2", "Alpha", d)).toEqual({ kind: "linked", member: "Alpha" });
+    expect(await claimName("2", "Alpha", d)).toEqual({ kind: "unchanged", member: "Alpha" });
+    const down = deps({ officers: async () => { throw new SheetError("did not answer"); } });
+    expect(await claimName("1", "Bravo", down)).toEqual({ kind: "failed", error: "did not answer" });
+  });
+
   it("sends a new link to the web-app too, and keeps it in Carlos when the web-app fails", async () => {
     const sent: string[] = [];
     const d = deps({ mirror: async (id, member) => void sent.push(`${id}=${member}`) });

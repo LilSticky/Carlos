@@ -1,5 +1,6 @@
 import {
   ActionRowBuilder,
+  ApplicationFlags,
   ButtonBuilder,
   ButtonStyle,
   Client,
@@ -14,6 +15,7 @@ import {
   type ButtonInteraction,
   type ChatInputCommandInteraction,
   type Message,
+  type ModalSubmitInteraction,
   type StringSelectMenuInteraction,
 } from "discord.js";
 import { sideLabel, type CardAnswer } from "../cards/card.js";
@@ -25,7 +27,7 @@ import { dropsEmbed, duelEmbeds, readDuelDrops, readDuelHighlights } from "../ca
 import type { Config } from "../config.js";
 import { runExport, TEXTS, toMessages, type CallSheet, type TextKey } from "../exports/exports.js";
 import { farmCard, farmOptions, farmsText, readFarmList, readHit, readRetrace, RESOURCES, type Farm, type FarmList } from "../farms/farms.js";
-import { assignName, claimName, type IamDeps } from "../members/iam.js";
+import { assignName, claimName, type IamDeps, type IamOutcome } from "../members/iam.js";
 import { guessMembers, suggestMembers, type MemberList } from "../members/members.js";
 import { SheetError } from "../sheet/sheet.js";
 import type { UploadDeps } from "../uploads/upload.js";
@@ -34,7 +36,7 @@ import type { UploadQueueStore } from "../storage/upload-queue-store.js";
 import { attachmentsOf, RETRY_UPLOAD, retryRow, startUploadQueue, type UploadQueue } from "./upload-queue.js";
 import { buildCommands, faqText, leadText, WHISPER_OPTIONS, wantsHelp } from "./commands.js";
 import { findHelp, helpDetails, helpOverview } from "./help.js";
-import { exportText, iamText, linkText, loginCodeText, recorderText, ownLoginCodeText, queuedText, uploadText } from "./texts.js";
+import { exportText, GUEST_TEXT, iamText, linkText, loginCodeText, recorderText, ownLoginCodeText, queuedText, uploadText, withRole } from "./texts.js";
 import { loginCode, ownLoginCode } from "../members/login-code.js";
 import { recorderKey } from "../recorder/recorder.js";
 import { isOldSiegeButton } from "../siege/siege.js";
@@ -58,6 +60,8 @@ import {
 } from "../tracker/tracker.js";
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
 import { syncGuide, type GuideDeps } from "./guide-forum.js";
+import type { RoleKeeper } from "./role-keeper.js";
+import { closeWelcome, nameForm, ONBOARD_FORM, ONBOARD_GUEST, ONBOARD_LINK, ONBOARD_NAME, ONBOARD_TYPE, typeNameButton, welcome } from "./onboarding.js";
 import { startRecorderWatch, type RecorderWatchDeps } from "./recorder-watch.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
 
@@ -92,6 +96,8 @@ export interface Wiring {
   readonly guide?: GuideDeps;
   /** LAP Recorder's uploads, posted in the upload channel like the members' own. */
   readonly recorderPosts?: RecorderWatchDeps;
+  /** Keeps the roles R4, Member and Guest in step with the member list; only with the web-app's members door. */
+  readonly roles?: RoleKeeper;
   readonly log: (line: string) => void;
 }
 
@@ -103,9 +109,30 @@ const NO_PINGS = { parse: [] as never[] };
  * in the developer portal (Bot > Privileged Gateway Intents).
  */
 export async function connect(w: Wiring): Promise<Client> {
+  const rest = new REST().setToken(w.config.discordToken);
+  // welcoming newcomers takes the Server Members intent; asked for while it is off, Discord would refuse the login
+  const onboarding = !!w.roles && w.config.roleSync === "on";
+  const seesJoins = onboarding && (await mayUseMembersIntent(rest, w.log));
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+    intents: [
+      GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.MessageContent,
+      ...(seesJoins ? [GatewayIntentBits.GuildMembers] : []),
+    ],
   });
+  w.roles?.attach(client);
+  if (seesJoins) {
+    client.on(Events.GuildMemberAdd, (m) => {
+      if (m.guild.id !== w.config.guildId) return;
+      void welcome(m, {
+        channelId: w.config.welcomeChannelId,
+        giveRole: async (id) => w.roles?.one(id, true),
+        memberOf: (id) => w.iam.links.memberOf(id),
+        log: w.log,
+      }).catch((e: unknown) => w.log(`Welcome failed: ${String(e)}`));
+    });
+  }
 
   // the buffer between the upload channel and the sheet; it goes on with what a restart left queued
   let queue: UploadQueue | undefined;
@@ -156,6 +183,8 @@ export async function connect(w: Wiring): Promise<Client> {
       void elixirButton(interaction, w.elixir).catch((e: unknown) => w.log(`Elixir Scramble sign-up failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(IAM_GUESS)) {
       void iamGuessButton(interaction, w).catch((e: unknown) => w.log(`/iam guess failed: ${String(e)}`));
+    } else if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith("onboard-")) {
+      void onboard(interaction, w).catch((e: unknown) => w.log(`Onboarding failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(RETRY_UPLOAD)) {
       void retryUpload(interaction, queue).catch((e: unknown) => w.log(`Upload retry failed: ${String(e)}`));
     } else if (interaction.isChatInputCommand() && (interaction.commandName === FUCKOFF || sulking(interaction, w))) {
@@ -174,7 +203,6 @@ export async function connect(w: Wiring): Promise<Client> {
     void upload(message, w, queue).catch((e: unknown) => w.log(`Upload ${message.id} failed: ${String(e)}`));
   });
 
-  const rest = new REST().setToken(w.config.discordToken);
   await rest.put(Routes.applicationGuildCommands(w.config.appId, w.config.guildId), {
     body: [...buildCommands(w.config.sheets), fuckoffCommand.toJSON()],
   });
@@ -205,7 +233,7 @@ async function autocomplete(interaction: AutocompleteInteraction, w: Wiring): Pr
 }
 
 /** The asker's server nickname, display name and username, for guessing their member name. */
-function discordNames(interaction: AutocompleteInteraction | ChatInputCommandInteraction): (string | null | undefined)[] {
+function discordNames(interaction: AutocompleteInteraction | ChatInputCommandInteraction | ButtonInteraction): (string | null | undefined)[] {
   const m = interaction.member;
   const nick = m && "nickname" in m ? m.nickname : m?.nick;
   return [nick, interaction.user.globalName, interaction.user.username];
@@ -215,7 +243,7 @@ function discordNames(interaction: AutocompleteInteraction | ChatInputCommandInt
  * /iam without a name: Carlos guesses the member from the asker's Discord names and offers a button for each guess
  * (names linked to another account left out). No guess: the /iam help, with a word on why.
  */
-async function iamGuess(interaction: ChatInputCommandInteraction, w: Wiring): Promise<void> {
+async function iamGuess(interaction: ChatInputCommandInteraction | ButtonInteraction, w: Wiring): Promise<void> {
   const own = interaction.user.id;
   let names: string[];
   try {
@@ -237,30 +265,83 @@ async function iamGuess(interaction: ChatInputCommandInteraction, w: Wiring): Pr
   if (!guesses.length) {
     const entry = findHelp("iam");
     await interaction.editReply({
-      content: "Carlos could not find your Discord name on the member list. Type your name after **/iam name:** and pick it from the suggestions.",
-      embeds: entry ? [helpDetails(entry)] : [],
+      content: "Carlos could not find your Discord name on the member list. Press **Type my name**, or type it after **/iam name:** and pick it from the suggestions.",
+      // a newcomer who pressed the welcome post's button did not ask how /iam works
+      embeds: entry && !interaction.isButton() ? [helpDetails(entry)] : [],
+      components: [new ActionRowBuilder<ButtonBuilder>().addComponents(typeNameButton())],
       allowedMentions: NO_PINGS,
     });
     return;
   }
   const question = guesses.length === 1 ? `Are you **${guesses[0]}**?` : "Which of these is you?";
   await interaction.editReply({
-    content: `${question} Press your name. Not there? Type it after **/iam name:** and pick it from the suggestions.`,
+    content: `${question} Press your name. Not there? Press **Type my name**.`,
     components: [
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         guesses.map((n) => new ButtonBuilder().setCustomId(IAM_GUESS + n).setLabel(n.slice(0, 80)).setStyle(ButtonStyle.Primary)),
       ),
+      new ActionRowBuilder<ButtonBuilder>().addComponents(typeNameButton()),
     ],
     allowedMentions: NO_PINGS,
   });
+}
+
+/** The welcome posts whose newcomer is picking a name: their buttons go once that newcomer is linked. */
+const openWelcomes = new Map<string, ButtonInteraction>();
+
+/** The answer to a claimed name, with the Discord role that came with it. */
+async function claimed(discordId: string, outcome: IamOutcome, how: string, w: Wiring): Promise<string> {
+  if (outcome.kind === "linked") w.log(`${discordId} is ${outcome.member} (${how}).`);
+  const has = outcome.kind === "linked" || outcome.kind === "unchanged";
+  const role = has ? await w.roles?.one(discordId) : undefined;
+  const post = has ? openWelcomes.get(discordId) : undefined;
+  if (post) {
+    openWelcomes.delete(discordId);
+    await closeWelcome(post);
+  }
+  return withRole(iamText(outcome, w.config.uploadChannelId), role);
+}
+
+/** The buttons of a welcome post, and the form to type a name. */
+async function onboard(interaction: ButtonInteraction | ModalSubmitInteraction, w: Wiring): Promise<void> {
+  const id = interaction.customId;
+  if (interaction.isButton() && id === ONBOARD_TYPE) {
+    await interaction.showModal(nameForm());
+    return;
+  }
+  if (interaction.isButton() && id.startsWith(ONBOARD_GUEST)) {
+    await interaction.reply({ content: GUEST_TEXT, flags: MessageFlags.Ephemeral });
+    await closeWelcome(interaction);
+    return;
+  }
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (interaction.isButton() && id.startsWith(ONBOARD_LINK)) {
+    if (id === ONBOARD_LINK + interaction.user.id) openWelcomes.set(interaction.user.id, interaction);
+    await iamGuess(interaction, w);
+  } else if (interaction.isModalSubmit() && id === ONBOARD_FORM) {
+    const outcome = await claimName(interaction.user.id, interaction.fields.getTextInputValue(ONBOARD_NAME), w.iam);
+    await interaction.editReply({ content: await claimed(interaction.user.id, outcome, "typed name", w), allowedMentions: NO_PINGS });
+  }
+}
+
+/** Whether the Server Members intent is switched on in the developer portal. */
+async function mayUseMembersIntent(rest: REST, log: (line: string) => void): Promise<boolean> {
+  try {
+    const app = (await rest.get(Routes.currentApplication())) as { flags?: number };
+    const on = ApplicationFlags.GatewayGuildMembers | ApplicationFlags.GatewayGuildMembersLimited;
+    if ((app.flags ?? 0) & on) return true;
+    log("Newcomers are not welcomed: switch on Server Members Intent in the Discord developer portal (Bot), then restart Carlos.");
+  } catch (e) {
+    log(`Newcomers are not welcomed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return false;
 }
 
 /** A button under /iam without a name: links the asker to that member, as /iam name: would. */
 async function iamGuessButton(interaction: ButtonInteraction, w: Wiring): Promise<void> {
   await interaction.deferUpdate();
   const outcome = await claimName(interaction.user.id, interaction.customId.slice(IAM_GUESS.length), w.iam);
-  if (outcome.kind === "linked") w.log(`${interaction.user.id} is ${outcome.member} (/iam guess).`);
-  await interaction.editReply({ content: iamText(outcome, w.config.uploadChannelId), components: [], embeds: [], allowedMentions: NO_PINGS });
+  await interaction.editReply({ content: await claimed(interaction.user.id, outcome, "/iam guess", w), components: [], embeds: [], allowedMentions: NO_PINGS });
 }
 
 /** True while Carlos sulks and the asker is Littlegrayfoxy. */
@@ -342,8 +423,7 @@ async function command(interaction: ChatInputCommandInteraction, w: Wiring): Pro
       return;
     }
     const outcome = await claimName(interaction.user.id, typed, w.iam);
-    if (outcome.kind === "linked") w.log(`${interaction.user.id} is ${outcome.member} (/iam).`);
-    await interaction.editReply(iamText(outcome, w.config.uploadChannelId));
+    await interaction.editReply({ content: await claimed(interaction.user.id, outcome, "/iam", w), allowedMentions: NO_PINGS });
   } else if (name === "whisper") {
     await whisper(interaction, w);
   } else if (name === "login") {
@@ -412,7 +492,8 @@ async function lead(interaction: ChatInputCommandInteraction, w: Wiring): Promis
     const user = interaction.options.getUser("user", true);
     const outcome = await assignName(user.id, interaction.options.getString("name", true), w.iam);
     if (outcome.kind === "linked") w.log(`${user.id} is ${outcome.member} (/lead link by ${interaction.user.id}).`);
-    await interaction.editReply(linkText(outcome, user.id));
+    const role = outcome.kind === "linked" ? await w.roles?.one(user.id) : undefined;
+    await interaction.editReply(withRole(linkText(outcome, user.id), role));
   } else if (sub === "key") {
     const outcome = await loginCode(interaction.user.id, interaction.options.getString("name", true).trim(), {
       memberOf: (id) => w.upload.memberOf(id),

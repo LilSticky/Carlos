@@ -6,6 +6,26 @@ import type { UploadOutcome } from "../uploads/upload.js";
 
 /** Everything Carlos says in Discord, in one place. */
 
+/** The welcome post for a newcomer on the server. */
+export function welcomeText(userId: string): string {
+  return (
+    `Welcome, <@${userId}>! I am Carlos, the alliance's bot. You are a Guest for now.\n` +
+    "Playing in our alliance? Press **I'm in the alliance** and pick your in-game name: you get your role right away."
+  );
+}
+
+/** The welcome post for someone who was linked before they joined (or came back). */
+export function welcomeBackText(userId: string, member: string, role?: string): string {
+  return `Welcome back, <@${userId}>! You are **${member}**${role ? ` and have the ${role} role` : ""}.`;
+}
+
+export const GUEST_TEXT = "Enjoy your visit! You stay a Guest. If you join the alliance later, use **/iam** to get your role.";
+
+/** Added to the answer of /iam and /lead link when Carlos gave the role along with it. */
+export function withRole(text: string, role: string | undefined): string {
+  return role ? `${text}\nDiscord role: **${role}**.` : text;
+}
+
 export function iamText(outcome: IamOutcome, uploadChannelId: string): string {
   switch (outcome.kind) {
     case "linked":
@@ -13,9 +33,11 @@ export function iamText(outcome: IamOutcome, uploadChannelId: string): string {
     case "unchanged":
       return `You are already **${outcome.member}**.`;
     case "unknown":
-      return `**${outcome.typed}** is not on the member list. Pick your name from the suggestions. Not on it? Ask an officer to add you first.`;
+      return `**${outcome.typed}** is not on the member list. Check the spelling, or pick your name from the suggestions of **/iam name:**. Not on it yet? Ask an officer to add you, then try again.`;
     case "locked":
       return `You are already **${outcome.member}**. Only an officer can change that: ask one, they fix it with /lead link.`;
+    case "officer-name":
+      return `**${outcome.member}** is an R4 or R5, and those names are linked by an officer. Ask one to use /lead link for you.`;
     case "taken":
       return `**${outcome.member}** is already linked to another Discord account. If that is wrong, ask an officer: they can fix it with /lead link.`;
     case "failed":

@@ -13,6 +13,11 @@ export interface IamDeps {
   readonly links: LinkPort;
   readonly now: () => Date;
   /**
+   * The R4s and R5s. Nobody links themselves to one of these names: it brings the R4 role and the officer pages of the
+   * website, and the first to pick a free name would get them. An officer does it with /lead link.
+   */
+  readonly officers?: () => Promise<string[]>;
+  /**
    * Since the switch-over the web-app signs members in by their Discord link, so each new link is sent there too
    * (members action `link`). Best effort: Carlos's own link stands even when the web-app does not answer.
    */
@@ -29,6 +34,7 @@ export type IamOutcome =
   | { readonly kind: "unchanged"; readonly member: string }
   | { readonly kind: "locked"; readonly member: string }
   | { readonly kind: "unknown"; readonly typed: string }
+  | { readonly kind: "officer-name"; readonly member: string }
   | { readonly kind: "taken"; readonly member: string }
   | { readonly kind: "failed"; readonly error: string };
 
@@ -45,6 +51,11 @@ export async function claimName(discordId: string, typed: string, deps: IamDeps)
   // a name that left the member list (renamed, or back after leaving) no longer holds the account
   if (current && (await deps.names()).includes(current)) return { kind: "locked", member: current };
   if (deps.links.holderOf(member, discordId)) return { kind: "taken", member };
+  try {
+    if ((await deps.officers?.())?.includes(member)) return { kind: "officer-name", member };
+  } catch (e) {
+    return { kind: "failed", error: e instanceof SheetError ? e.message : "Something went wrong. Please try again." };
+  }
   deps.links.link(discordId, member, deps.now());
   await mirrorLink(discordId, member, deps);
   return { kind: "linked", member };

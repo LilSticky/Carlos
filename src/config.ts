@@ -12,6 +12,12 @@ export interface Config {
   readonly discordToken: string;
   readonly appId: string;
   readonly guildId: string;
+  /** Whether Carlos keeps the roles R4, Member and Guest: off, preview (he only logs what he would change) or on. */
+  readonly roleSync: "off" | "preview" | "on";
+  /** Role IDs, for a server where the roles are not called R4, Member, Guest and R5. */
+  readonly roleIds: Readonly<Partial<Record<"r4" | "member" | "guest" | "r5", string>>>;
+  /** Where Carlos welcomes newcomers; without it, where Discord announces them. */
+  readonly welcomeChannelId?: string;
   readonly uploadChannelId: string;
   readonly sheetSecret: string;
   readonly dataDir: string;
@@ -74,6 +80,12 @@ const schema = z.object({
   ANNOUNCE_CHANNEL_ID: snowflake.default("1575230778902716446"),
   LOG_CHANNEL_ID: snowflake.default("1577065040572579870"),
   GUIDE_FORUM_ID: snowflake.optional(),
+  ROLE_SYNC: z.string().trim().toLowerCase().pipe(z.enum(["off", "preview", "on"], "must be off, preview or on")).default("preview"),
+  ROLE_R4_ID: snowflake.optional(),
+  ROLE_MEMBER_ID: snowflake.optional(),
+  ROLE_GUEST_ID: snowflake.optional(),
+  ROLE_R5_ID: snowflake.optional(),
+  WELCOME_CHANNEL_ID: snowflake.optional(),
 });
 
 export function readConfig(env: Readonly<Record<string, string | undefined>>): Config {
@@ -106,6 +118,14 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>): C
     sheets: { ...sheets, members: e.MEMBERS_URL },
     announceChannelId: e.ANNOUNCE_CHANNEL_ID,
     logChannelId: e.LOG_CHANNEL_ID,
+    roleSync: e.ROLE_SYNC,
+    roleIds: {
+      ...(e.ROLE_R4_ID ? { r4: e.ROLE_R4_ID } : {}),
+      ...(e.ROLE_MEMBER_ID ? { member: e.ROLE_MEMBER_ID } : {}),
+      ...(e.ROLE_GUEST_ID ? { guest: e.ROLE_GUEST_ID } : {}),
+      ...(e.ROLE_R5_ID ? { r5: e.ROLE_R5_ID } : {}),
+    },
+    ...(e.WELCOME_CHANNEL_ID ? { welcomeChannelId: e.WELCOME_CHANNEL_ID } : {}),
     ...(e.GUIDE_FORUM_ID ? { guideForumId: e.GUIDE_FORUM_ID } : {}),
   };
 }
