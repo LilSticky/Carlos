@@ -17,6 +17,13 @@ export async function claimName(discordId, typed, deps) {
         return { kind: "locked", member: current };
     if (deps.links.holderOf(member, discordId))
         return { kind: "taken", member };
+    try {
+        if ((await deps.officers?.())?.includes(member))
+            return { kind: "officer-name", member };
+    }
+    catch (e) {
+        return { kind: "failed", error: e instanceof SheetError ? e.message : "Something went wrong. Please try again." };
+    }
     deps.links.link(discordId, member, deps.now());
     await mirrorLink(discordId, member, deps);
     return { kind: "linked", member };

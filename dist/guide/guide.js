@@ -141,7 +141,7 @@ export function guidePosts(ctx) {
         parts: pack([
             "# Start here\n" +
                 "Carlos is our alliance bot.\n" +
-                "1. Run **/iam** once with your in-game name.\n" +
+                "1. Run **/iam** once with your in-game name, or press **I'm in the alliance** under your welcome post. You get your Discord role with it.\n" +
                 `2. Post game screenshots in ${upload}. That post shows which screens help.\n` +
                 `3. Keep an eye on ${announce}: Carlos posts his cards there.\n` +
                 "4. Type **/help** for all commands.",
