@@ -90,7 +90,10 @@ describe("RoleKeeper.sync", () => {
     await s.keeper.sync([link("a", "R4")]);
     await s.keeper.sync([link("a", "R4")]);
     expect(s.has.a).toEqual(["Member"]);
-    expect(s.log.mock.calls).toEqual([["Roles: preview, not changed: Player a (a): +R4"]]);
+    expect(s.log.mock.calls).toEqual([
+      ["Roles: 1 linked members, 1 of them on the server: 1 R4, 0 Member, 0 R5 (left alone); 0 left the alliance."],
+      ["Roles: preview, not changed: Player a (a): +R4"],
+    ]);
   });
 
   it("says once when Carlos may not give the roles, and changes nothing", async () => {
