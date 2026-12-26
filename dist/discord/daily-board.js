@@ -33,9 +33,10 @@ export function startDailyBoard(client, d) {
         busy = true;
         try {
             const now = d.now();
-            if (!next || now.getTime() - askedAt >= ASK_MS) {
-                next = await ask();
+            // also without a next stop (no coachman chosen yet): asking every minute would not make the officers faster
+            if (now.getTime() - askedAt >= ASK_MS) {
                 askedAt = now.getTime();
+                next = await ask();
             }
             if (!next || !dailyDue(next, d.store.posted(next.day), now))
                 return;
