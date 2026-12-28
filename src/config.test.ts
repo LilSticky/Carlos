@@ -23,6 +23,7 @@ describe("readConfig", () => {
       announceChannelId: "1575230778902716446",
       logChannelId: "1577065040572579870",
       roleSync: "preview",
+      linkRequestChannelId: "1577065040572579870",
       roleIds: {},
     });
   });

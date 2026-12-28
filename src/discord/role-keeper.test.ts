@@ -106,6 +106,13 @@ describe("RoleKeeper.sync", () => {
   });
 });
 
+describe("RoleKeeper.trusted", () => {
+  it("trusts whoever has the Member, R4 or R5 role, and nobody it cannot check", async () => {
+    const s = server({ a: ["Member"], b: ["R4"], c: ["R5"], d: ["Guest"], e: [] });
+    expect(await Promise.all(["a", "b", "c", "d", "e", "gone"].map((id) => s.keeper.trusted(id)))).toEqual([true, true, true, false, false, false]);
+  });
+});
+
 describe("RoleKeeper.one", () => {
   it("gives a newcomer Guest, also while the website does not answer", async () => {
     const s = server({ a: [], b: [] });

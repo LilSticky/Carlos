@@ -34,7 +34,7 @@ with everything else.
 
 | Command | Shows | Sheet action |
 |---|---|---|
-| `/iam name` | Links your Discord account to your name on the member list (once), and gives you your Discord role. The name of an R4 or R5 is linked by an officer | web-app members `link`, `whoIs`, `officers` |
+| `/iam name` | Links your Discord account to your name on the member list (once), and gives you your Discord role. Without the Member role yet, an R4 or R5 approves it first. The name of an R4 or R5 is linked by an officer | web-app members `link`, `whoIs`, `officers` |
 | `/whisper picture …` | Sends screenshots privately to the Upload Inbox | upload `picture` |
 | `/recorder [off]` | Your personal connect code for LAP Recorder (a button over the game that sends a screenshot), or turns it off | Members `recorderKey`, `recorderRevoke` |
 | `/login` | Your personal login code for the alliance website, only to you (for the name linked with `/iam`): type it in on the website's start page. A new code turns the old one off and signs out the devices that used it; the recorder key stays. Only with the web-app's members door | web-app members `loginCode` (name = your /iam name, `by` = the same, for the audit) |

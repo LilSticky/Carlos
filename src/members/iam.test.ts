@@ -55,6 +55,14 @@ describe("claimName", () => {
     expect(await claimName("1", "Bravo", down)).toEqual({ kind: "failed", error: "did not answer" });
   });
 
+  it("waits for an officer when the account needs approval, and links nothing yet", async () => {
+    const d = deps({ needsApproval: async (id) => id === "1" });
+    expect(await claimName("1", "alpha", d)).toEqual({ kind: "pending", member: "Alpha" });
+    expect(d.links.memberOf("1")).toBeUndefined();
+    expect(await claimName("2", "Bravo", d)).toEqual({ kind: "linked", member: "Bravo" });
+    expect(await claimName("1", "Bravo", d)).toEqual({ kind: "taken", member: "Bravo" });
+  });
+
   it("sends a new link to the web-app too, and keeps it in Carlos when the web-app fails", async () => {
     const sent: string[] = [];
     const d = deps({ mirror: async (id, member) => void sent.push(`${id}=${member}`) });

@@ -60,12 +60,16 @@ Carlos keeps three roles in step with the member list of the web-app: **Member**
 Discord is set back within 10 minutes. **R5 stays manual**: Carlos never touches someone who is R5 on the member list
 or has the R5 role.
 
-- With /iam, /lead link or the welcome post the role comes at once; a new rank, or a member who left, with the next
+- **Newcomers need an R4 or R5.** Whoever does not have the Member role yet and picks a name (welcome post or /iam) stays
+  a Guest: Carlos posts a card with *Approve* and *Decline* in `LINK_REQUEST_CHANNEL_ID` (default: the logs channel).
+  Approve links them and gives the role; Carlos tells them by direct message, or in the welcome channel. Who has the
+  Member role already links themselves at once with /iam.
+- After Approve, /iam or /lead link the role comes at once; a new rank, or a member who left, with the next
   link sync (every 10 minutes). An account an officer unlinks on the website becomes a Guest too.
 - Accounts that never linked keep the roles they have.
 - When more than 10 members are gone at once, they keep their role for a day, in case the member list is wrong.
 - **Onboarding**: whoever joins the server becomes a Guest and is welcomed with two buttons. *I'm in the alliance*
-  offers the names that look like theirs, or a form to type it; *Just visiting* leaves them a Guest.
+  offers the names that look like theirs, or a form to type it, and asks the officers; *Just visiting* leaves them a Guest.
 - Nobody links themselves to the name of an R4 or R5 (also with /iam): an officer does it with /lead link.
 
 `ROLE_SYNC` switches it: `preview` (the default) only writes to the logs channel what Carlos would change, `on` does
