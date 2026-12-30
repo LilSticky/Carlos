@@ -2,13 +2,32 @@
 /** The welcome post for a newcomer on the server. */
 export function welcomeText(userId) {
     return (`Welcome, <@${userId}>! I am Carlos, the alliance's bot. You are a Guest for now.\n` +
-        "Playing in our alliance? Press **I'm in the alliance** and pick your in-game name: you get your role right away.");
+        "Playing in our alliance? Press **I'm in the alliance** and pick your in-game name. An R4 confirms it, then you get your role.");
 }
 /** The welcome post for someone who was linked before they joined (or came back). */
 export function welcomeBackText(userId, member, role) {
     return `Welcome back, <@${userId}>! You are **${member}**${role ? ` and have the ${role} role` : ""}.`;
 }
-export const GUEST_TEXT = "Enjoy your visit! You stay a Guest. If you join the alliance later, use **/iam** to get your role.";
+export const GUEST_TEXT = "Enjoy your visit! You stay a Guest. If you join the alliance later, tell me your name with **/iam**.";
+/** The card for the officers: someone picked a name. */
+export function linkRequestText(userId, member) {
+    return `<@${userId}> says they are **${member}** in the game. Is that right? With **Approve** they are linked and get their role; until then they stay a Guest.`;
+}
+export function requestDoneText(userId, member, officerId, approved, role) {
+    return approved
+        ? `<@${userId}> is **${member}**${role ? ` and has the ${role} role` : ""}. Approved by <@${officerId}>.`
+        : `<@${userId}> is not **${member}**. Declined by <@${officerId}>.`;
+}
+/** An earlier card of someone who picked another name since. */
+export function requestStaleText(userId, member) {
+    return `<@${userId}> no longer asks to be **${member}**: they picked another name.`;
+}
+export function approvedText(userId, member, role) {
+    return `<@${userId}>, an officer confirmed you: you are **${member}**${role ? ` and have the ${role} role` : ""}. Type **/help** to see what I can do for you.`;
+}
+export function declinedText(userId, member) {
+    return `<@${userId}>, an officer could not confirm that you are **${member}**. Wrong name? Pick yours with **/iam**. If it is right, write to an R4 in the game.`;
+}
 /** Added to the answer of /iam and /lead link when Carlos gave the role along with it. */
 export function withRole(text, role) {
     return role ? `${text}\nDiscord role: **${role}**.` : text;
@@ -23,6 +42,8 @@ export function iamText(outcome, uploadChannelId) {
             return `**${outcome.typed}** is not on the member list. Check the spelling, or pick your name from the suggestions of **/iam name:**. Not on it yet? Ask an officer to add you, then try again.`;
         case "locked":
             return `You are already **${outcome.member}**. Only an officer can change that: ask one, they fix it with /lead link.`;
+        case "pending":
+            return `Thanks! An R4 checks that you are **${outcome.member}**. As soon as they confirm it, you get your role and I tell you.`;
         case "officer-name":
             return `**${outcome.member}** is an R4 or R5, and those names are linked by an officer. Ask one to use /lead link for you.`;
         case "taken":

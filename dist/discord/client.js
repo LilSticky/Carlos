@@ -27,6 +27,7 @@ import { oldSiegeButton, startSiegeBoard } from "./siege-board.js";
 import { allianceEmbed, allianceNotFoundText, ambiguousText, matchOptions, playerNotFoundText, readAllianceAnswer, readPlayerAnswer, rosterOptions, } from "../tracker/tracker.js";
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
 import { syncGuide } from "./guide-forum.js";
+import { LINK_APPROVE, LINK_DECLINE, linkRequestButton, requestLink, settleRequest } from "./link-requests.js";
 import { closeWelcome, nameForm, ONBOARD_FORM, ONBOARD_GUEST, ONBOARD_LINK, ONBOARD_NAME, ONBOARD_TYPE, typeNameButton, welcome } from "./onboarding.js";
 import { startRecorderWatch } from "./recorder-watch.js";
 import { ALREADY_GONE, BACK, fill, FUCKOFF, fuckoffCommand, isOwner, LEAVING, NOT_YOURS, pick, SNUBS, Sulk, SULK_MS, SULKING } from "./fuckoff.js";
@@ -133,6 +134,9 @@ export async function connect(w) {
         else if (interaction.isButton() && interaction.customId.startsWith(IAM_GUESS)) {
             void iamGuessButton(interaction, w).catch((e) => w.log(`/iam guess failed: ${String(e)}`));
         }
+        else if (interaction.isButton() && [LINK_APPROVE, LINK_DECLINE].some((p) => interaction.customId.startsWith(p)) && w.linkRequests) {
+            void linkRequestButton(interaction, requestDeps(interaction.client, w, w.linkRequests)).catch((e) => w.log(`Link request failed: ${String(e)}`));
+        }
         else if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith("onboard-")) {
             void onboard(interaction, w).catch((e) => w.log(`Onboarding failed: ${String(e)}`));
         }
@@ -233,13 +237,28 @@ async function iamGuess(interaction, w) {
 }
 /** The welcome posts whose newcomer is picking a name: their buttons go once that newcomer is linked. */
 const openWelcomes = new Map();
-/** The answer to a claimed name, with the Discord role that came with it. */
-async function claimed(discordId, outcome, how, w) {
+function requestDeps(client, w, store) {
+    return {
+        store,
+        channelId: w.config.linkRequestChannelId,
+        answerChannelId: async () => w.config.welcomeChannelId ?? (await client.guilds.fetch(w.config.guildId)).systemChannelId ?? undefined,
+        isOfficer: w.isOfficer,
+        link: (id, member) => claimName(id, member, { ...w.iam, needsApproval: async () => false }),
+        giveRole: async (id) => w.roles?.one(id),
+        now: () => new Date(),
+        log: w.log,
+    };
+}
+/** The answer to a claimed name, with the Discord role that came with it, or the request to an R4 or R5. */
+async function claimed(client, discordId, outcome, how, w) {
     if (outcome.kind === "linked")
         w.log(`${discordId} is ${outcome.member} (${how}).`);
+    if (outcome.kind === "pending" && !(w.linkRequests && (await requestLink(client, discordId, outcome.member, requestDeps(client, w, w.linkRequests))))) {
+        return `I could not ask the officers. Please ask an R4 to link you as **${outcome.member}** with /lead link.`;
+    }
     const has = outcome.kind === "linked" || outcome.kind === "unchanged";
     const role = has ? await w.roles?.one(discordId) : undefined;
-    const post = has ? openWelcomes.get(discordId) : undefined;
+    const post = has || outcome.kind === "pending" ? openWelcomes.get(discordId) : undefined;
     if (post) {
         openWelcomes.delete(discordId);
         await closeWelcome(post);
@@ -266,7 +285,7 @@ async function onboard(interaction, w) {
     }
     else if (interaction.isModalSubmit() && id === ONBOARD_FORM) {
         const outcome = await claimName(interaction.user.id, interaction.fields.getTextInputValue(ONBOARD_NAME), w.iam);
-        await interaction.editReply({ content: await claimed(interaction.user.id, outcome, "typed name", w), allowedMentions: NO_PINGS });
+        await interaction.editReply({ content: await claimed(interaction.client, interaction.user.id, outcome, "typed name", w), allowedMentions: NO_PINGS });
     }
 }
 /** Whether the Server Members intent is switched on in the developer portal. */
@@ -287,7 +306,7 @@ async function mayUseMembersIntent(rest, log) {
 async function iamGuessButton(interaction, w) {
     await interaction.deferUpdate();
     const outcome = await claimName(interaction.user.id, interaction.customId.slice(IAM_GUESS.length), w.iam);
-    await interaction.editReply({ content: await claimed(interaction.user.id, outcome, "/iam guess", w), components: [], embeds: [], allowedMentions: NO_PINGS });
+    await interaction.editReply({ content: await claimed(interaction.client, interaction.user.id, outcome, "/iam guess", w), components: [], embeds: [], allowedMentions: NO_PINGS });
 }
 /** True while Carlos sulks and the asker is Littlegrayfoxy. */
 function sulking(interaction, w) {
@@ -366,7 +385,7 @@ async function command(interaction, w) {
             return;
         }
         const outcome = await claimName(interaction.user.id, typed, w.iam);
-        await interaction.editReply({ content: await claimed(interaction.user.id, outcome, "/iam", w), allowedMentions: NO_PINGS });
+        await interaction.editReply({ content: await claimed(interaction.client, interaction.user.id, outcome, "/iam", w), allowedMentions: NO_PINGS });
     }
     else if (name === "whisper") {
         await whisper(interaction, w);
@@ -451,6 +470,9 @@ async function lead(interaction, w) {
         if (outcome.kind === "linked")
             w.log(`${user.id} is ${outcome.member} (/lead link by ${interaction.user.id}).`);
         const role = outcome.kind === "linked" ? await w.roles?.one(user.id) : undefined;
+        if (outcome.kind === "linked" && w.linkRequests) {
+            await settleRequest(interaction.client, user.id, interaction.user.id, outcome.member, requestDeps(interaction.client, w, w.linkRequests));
+        }
         await interaction.editReply(withRole(linkText(outcome, user.id), role));
     }
     else if (sub === "key") {

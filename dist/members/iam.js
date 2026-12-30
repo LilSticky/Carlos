@@ -24,6 +24,8 @@ export async function claimName(discordId, typed, deps) {
     catch (e) {
         return { kind: "failed", error: e instanceof SheetError ? e.message : "Something went wrong. Please try again." };
     }
+    if (await deps.needsApproval?.(discordId))
+        return { kind: "pending", member };
     deps.links.link(discordId, member, deps.now());
     await mirrorLink(discordId, member, deps);
     return { kind: "linked", member };

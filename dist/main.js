@@ -22,6 +22,7 @@ import { download, toJpeg } from "./uploads/jpeg.js";
 import { takenAt } from "./uploads/taken.js";
 import { MAX_FILE_BYTES } from "./uploads/upload.js";
 import { RoleKeeper } from "./discord/role-keeper.js";
+import { LinkRequestStore } from "./storage/link-request-store.js";
 import { RoleStore } from "./storage/role-store.js";
 import { LogChannel, watchActivity } from "./discord/log-channel.js";
 // Wispbyte writes its panel variables to .env instead of exporting them; exported variables win.
@@ -70,12 +71,14 @@ const roles = config.roleSync !== "off" && /\/door\/members$/.test(config.sheets
     : undefined;
 const client = await connect({
     config,
-    ...(roles ? { roles } : {}),
+    ...(roles ? { roles, linkRequests: new LinkRequestStore(db) } : {}),
     memberList,
     people,
     iam: {
         names: () => memberList.fresh(),
         officers: () => officerList.fresh(),
+        // whoever has the Member role was let in by someone; everyone else needs an R4 or R5
+        ...(roles ? { needsApproval: async (id) => !(await roles.trusted(id)) } : {}),
         links,
         now: () => new Date(),
         // only the web-app keeps Discord links (the sheets never did)

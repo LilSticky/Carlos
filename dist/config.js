@@ -52,6 +52,7 @@ const schema = z.object({
     ROLE_GUEST_ID: snowflake.optional(),
     ROLE_R5_ID: snowflake.optional(),
     WELCOME_CHANNEL_ID: snowflake.optional(),
+    LINK_REQUEST_CHANNEL_ID: snowflake.optional(),
 });
 export function readConfig(env) {
     const blankless = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined && v.trim() !== ""));
@@ -85,6 +86,7 @@ export function readConfig(env) {
         announceChannelId: e.ANNOUNCE_CHANNEL_ID,
         logChannelId: e.LOG_CHANNEL_ID,
         roleSync: e.ROLE_SYNC,
+        linkRequestChannelId: e.LINK_REQUEST_CHANNEL_ID ?? e.LOG_CHANNEL_ID,
         roleIds: {
             ...(e.ROLE_R4_ID ? { r4: e.ROLE_R4_ID } : {}),
             ...(e.ROLE_MEMBER_ID ? { member: e.ROLE_MEMBER_ID } : {}),

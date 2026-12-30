@@ -2,8 +2,9 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, ModalBuilde
 import { welcomeBackText, welcomeText } from "./texts.js";
 /**
  * Onboarding: whoever joins the server becomes a Guest and gets a welcome post with two buttons. "I'm in the alliance"
- * links them to their name on the member list, as /iam does, and gives them their role; "Just visiting" leaves them a
- * Guest. The buttons carry the newcomer's ID, so the post loses them once that newcomer is linked.
+ * lets them pick their name on the member list, as /iam does; an R4 or R5 confirms it (link-requests.ts), and with that
+ * they get their role. "Just visiting" leaves them a Guest. The buttons carry the newcomer's ID, so the post loses them
+ * once that newcomer picked a name.
  */
 export const ONBOARD_LINK = "onboard-link:";
 export const ONBOARD_GUEST = "onboard-guest:";

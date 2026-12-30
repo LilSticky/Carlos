@@ -103,6 +103,23 @@ export class RoleKeeper {
             return undefined;
         }
     }
+    /** Whether the account has the Member, R4 or R5 role: someone let them in already. False when Carlos cannot tell. */
+    async trusted(discordId) {
+        if (!this.client?.isReady())
+            return false;
+        try {
+            const guild = await this.client.guilds.fetch(this.d.guildId);
+            const found = findRoles([...(await guild.roles.fetch()).values()].map((r) => ({ id: r.id, name: r.name })), this.d.given);
+            if ("missing" in found)
+                return false;
+            const { member, r4, r5 } = found.ids;
+            const m = await guild.members.fetch({ user: discordId, force: true });
+            return [member, r4, r5].some((id) => id !== undefined && m.roles.cache.has(id));
+        }
+        catch {
+            return false;
+        }
+    }
     /** The roles on the server, or undefined (logged) when one is missing or Carlos may not give it. */
     async roles(guild) {
         const all = await guild.roles.fetch();
