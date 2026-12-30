@@ -60,6 +60,8 @@ import {
 } from "../tracker/tracker.js";
 import { sameIntel, suggestTracker, TRACKER_PICK, trackerArgs, trackerButtons, trackerEmbeds, updateUid } from "../tracker/lookup.js";
 import { syncGuide, type GuideDeps } from "./guide-forum.js";
+import type { LinkRequestStore } from "../storage/link-request-store.js";
+import { LINK_APPROVE, LINK_DECLINE, linkRequestButton, requestLink, settleRequest, type LinkRequestDeps } from "./link-requests.js";
 import type { RoleKeeper } from "./role-keeper.js";
 import { closeWelcome, nameForm, ONBOARD_FORM, ONBOARD_GUEST, ONBOARD_LINK, ONBOARD_NAME, ONBOARD_TYPE, typeNameButton, welcome } from "./onboarding.js";
 import { startRecorderWatch, type RecorderWatchDeps } from "./recorder-watch.js";
@@ -98,6 +100,8 @@ export interface Wiring {
   readonly recorderPosts?: RecorderWatchDeps;
   /** Keeps the roles R4, Member and Guest in step with the member list; only with the web-app's members door. */
   readonly roles?: RoleKeeper;
+  /** The names newcomers picked that an R4 or R5 still has to confirm. */
+  readonly linkRequests?: LinkRequestStore;
   readonly log: (line: string) => void;
 }
 
@@ -183,6 +187,8 @@ export async function connect(w: Wiring): Promise<Client> {
       void elixirButton(interaction, w.elixir).catch((e: unknown) => w.log(`Elixir Scramble sign-up failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(IAM_GUESS)) {
       void iamGuessButton(interaction, w).catch((e: unknown) => w.log(`/iam guess failed: ${String(e)}`));
+    } else if (interaction.isButton() && [LINK_APPROVE, LINK_DECLINE].some((p) => interaction.customId.startsWith(p)) && w.linkRequests) {
+      void linkRequestButton(interaction, requestDeps(interaction.client, w, w.linkRequests)).catch((e: unknown) => w.log(`Link request failed: ${String(e)}`));
     } else if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith("onboard-")) {
       void onboard(interaction, w).catch((e: unknown) => w.log(`Onboarding failed: ${String(e)}`));
     } else if (interaction.isButton() && interaction.customId.startsWith(RETRY_UPLOAD)) {
@@ -289,12 +295,28 @@ async function iamGuess(interaction: ChatInputCommandInteraction | ButtonInterac
 /** The welcome posts whose newcomer is picking a name: their buttons go once that newcomer is linked. */
 const openWelcomes = new Map<string, ButtonInteraction>();
 
-/** The answer to a claimed name, with the Discord role that came with it. */
-async function claimed(discordId: string, outcome: IamOutcome, how: string, w: Wiring): Promise<string> {
+function requestDeps(client: Client, w: Wiring, store: LinkRequestStore): LinkRequestDeps {
+  return {
+    store,
+    channelId: w.config.linkRequestChannelId,
+    answerChannelId: async () => w.config.welcomeChannelId ?? (await client.guilds.fetch(w.config.guildId)).systemChannelId ?? undefined,
+    isOfficer: w.isOfficer,
+    link: (id, member) => claimName(id, member, { ...w.iam, needsApproval: async () => false }),
+    giveRole: async (id) => w.roles?.one(id),
+    now: () => new Date(),
+    log: w.log,
+  };
+}
+
+/** The answer to a claimed name, with the Discord role that came with it, or the request to an R4 or R5. */
+async function claimed(client: Client, discordId: string, outcome: IamOutcome, how: string, w: Wiring): Promise<string> {
   if (outcome.kind === "linked") w.log(`${discordId} is ${outcome.member} (${how}).`);
+  if (outcome.kind === "pending" && !(w.linkRequests && (await requestLink(client, discordId, outcome.member, requestDeps(client, w, w.linkRequests))))) {
+    return `I could not ask the officers. Please ask an R4 to link you as **${outcome.member}** with /lead link.`;
+  }
   const has = outcome.kind === "linked" || outcome.kind === "unchanged";
   const role = has ? await w.roles?.one(discordId) : undefined;
-  const post = has ? openWelcomes.get(discordId) : undefined;
+  const post = has || outcome.kind === "pending" ? openWelcomes.get(discordId) : undefined;
   if (post) {
     openWelcomes.delete(discordId);
     await closeWelcome(post);
@@ -320,7 +342,7 @@ async function onboard(interaction: ButtonInteraction | ModalSubmitInteraction, 
     await iamGuess(interaction, w);
   } else if (interaction.isModalSubmit() && id === ONBOARD_FORM) {
     const outcome = await claimName(interaction.user.id, interaction.fields.getTextInputValue(ONBOARD_NAME), w.iam);
-    await interaction.editReply({ content: await claimed(interaction.user.id, outcome, "typed name", w), allowedMentions: NO_PINGS });
+    await interaction.editReply({ content: await claimed(interaction.client, interaction.user.id, outcome, "typed name", w), allowedMentions: NO_PINGS });
   }
 }
 
@@ -341,7 +363,7 @@ async function mayUseMembersIntent(rest: REST, log: (line: string) => void): Pro
 async function iamGuessButton(interaction: ButtonInteraction, w: Wiring): Promise<void> {
   await interaction.deferUpdate();
   const outcome = await claimName(interaction.user.id, interaction.customId.slice(IAM_GUESS.length), w.iam);
-  await interaction.editReply({ content: await claimed(interaction.user.id, outcome, "/iam guess", w), components: [], embeds: [], allowedMentions: NO_PINGS });
+  await interaction.editReply({ content: await claimed(interaction.client, interaction.user.id, outcome, "/iam guess", w), components: [], embeds: [], allowedMentions: NO_PINGS });
 }
 
 /** True while Carlos sulks and the asker is Littlegrayfoxy. */
@@ -423,7 +445,7 @@ async function command(interaction: ChatInputCommandInteraction, w: Wiring): Pro
       return;
     }
     const outcome = await claimName(interaction.user.id, typed, w.iam);
-    await interaction.editReply({ content: await claimed(interaction.user.id, outcome, "/iam", w), allowedMentions: NO_PINGS });
+    await interaction.editReply({ content: await claimed(interaction.client, interaction.user.id, outcome, "/iam", w), allowedMentions: NO_PINGS });
   } else if (name === "whisper") {
     await whisper(interaction, w);
   } else if (name === "login") {
@@ -493,6 +515,9 @@ async function lead(interaction: ChatInputCommandInteraction, w: Wiring): Promis
     const outcome = await assignName(user.id, interaction.options.getString("name", true), w.iam);
     if (outcome.kind === "linked") w.log(`${user.id} is ${outcome.member} (/lead link by ${interaction.user.id}).`);
     const role = outcome.kind === "linked" ? await w.roles?.one(user.id) : undefined;
+    if (outcome.kind === "linked" && w.linkRequests) {
+      await settleRequest(interaction.client, user.id, interaction.user.id, outcome.member, requestDeps(interaction.client, w, w.linkRequests));
+    }
     await interaction.editReply(withRole(linkText(outcome, user.id), role));
   } else if (sub === "key") {
     const outcome = await loginCode(interaction.user.id, interaction.options.getString("name", true).trim(), {

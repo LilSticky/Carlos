@@ -18,6 +18,8 @@ export interface Config {
   readonly roleIds: Readonly<Partial<Record<"r4" | "member" | "guest" | "r5", string>>>;
   /** Where Carlos welcomes newcomers; without it, where Discord announces them. */
   readonly welcomeChannelId?: string;
+  /** Where R4 and R5 confirm the names newcomers picked: a channel only officers read; by default the logs channel. */
+  readonly linkRequestChannelId: string;
   readonly uploadChannelId: string;
   readonly sheetSecret: string;
   readonly dataDir: string;
@@ -86,6 +88,7 @@ const schema = z.object({
   ROLE_GUEST_ID: snowflake.optional(),
   ROLE_R5_ID: snowflake.optional(),
   WELCOME_CHANNEL_ID: snowflake.optional(),
+  LINK_REQUEST_CHANNEL_ID: snowflake.optional(),
 });
 
 export function readConfig(env: Readonly<Record<string, string | undefined>>): Config {
@@ -119,6 +122,7 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>): C
     announceChannelId: e.ANNOUNCE_CHANNEL_ID,
     logChannelId: e.LOG_CHANNEL_ID,
     roleSync: e.ROLE_SYNC,
+    linkRequestChannelId: e.LINK_REQUEST_CHANNEL_ID ?? e.LOG_CHANNEL_ID,
     roleIds: {
       ...(e.ROLE_R4_ID ? { r4: e.ROLE_R4_ID } : {}),
       ...(e.ROLE_MEMBER_ID ? { member: e.ROLE_MEMBER_ID } : {}),
